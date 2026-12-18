@@ -49,3 +49,7 @@ export function createOrder(order) {
 export function getActiveOrders() {
   return request("/api/orders?status=active");
 }
+
+export function updateOrderStatus(orderId, status) {
+  return request(`/api/orders/${orderId}`, { method: "PATCH", body: JSON.stringify({ status }) });
+}

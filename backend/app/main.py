@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
@@ -21,6 +21,7 @@ from app.models import (
     OrderStatus,
     utcnow,
 )
+from app.realtime import manager
 from app.schemas import (
     MenuCategory,
     MenuItemRead,
@@ -79,6 +80,23 @@ def to_order_read(order: Order) -> OrderRead:
     )
 
 
+async def broadcast_order(event_type: str, order: OrderRead) -> None:
+    # Runs after the HTTP response is sent (via BackgroundTasks), on the event loop.
+    await manager.broadcast({"type": event_type, "order": order.model_dump(mode="json")})
+
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    await manager.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()  # clients don't send anything we use; this waits for disconnect
+    except WebSocketDisconnect:
+        pass
+    finally:
+        manager.disconnect(websocket)
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
@@ -99,7 +117,9 @@ def get_menu(session: SessionDep):
 
 
 @app.post("/api/orders", response_model=OrderRead, status_code=201)
-def create_order(payload: OrderCreate, response: Response, session: SessionDep):
+def create_order(
+    payload: OrderCreate, response: Response, background_tasks: BackgroundTasks, session: SessionDep
+):
     order_id = str(payload.id)
 
     # Idempotency: a retry of an order we already have returns it unchanged.
@@ -165,7 +185,10 @@ def create_order(payload: OrderCreate, response: Response, session: SessionDep):
         response.status_code = 200
         return to_order_read(existing)
 
-    return to_order_read(load_order(session, order_id))
+    # Only a brand-new order is announced; idempotent replays above stay silent.
+    created = to_order_read(load_order(session, order_id))
+    background_tasks.add_task(broadcast_order, "order_created", created)
+    return created
 
 
 @app.get("/api/orders", response_model=list[OrderRead])
@@ -177,7 +200,9 @@ def list_orders(session: SessionDep, status: Literal["active"] | None = None):
 
 
 @app.patch("/api/orders/{order_id}", response_model=OrderRead)
-def update_order_status(order_id: UUID, payload: StatusUpdate, session: SessionDep):
+def update_order_status(
+    order_id: UUID, payload: StatusUpdate, background_tasks: BackgroundTasks, session: SessionDep
+):
     oid = str(order_id)
     order = session.get(Order, oid)
     if order is None:
@@ -202,4 +227,6 @@ def update_order_status(order_id: UUID, payload: StatusUpdate, session: SessionD
     session.add(OrderEvent(order_id=oid, from_status=current, to_status=target, at=now))
     session.commit()
     session.expire_all()
-    return to_order_read(load_order(session, oid))
+    updated = to_order_read(load_order(session, oid))
+    background_tasks.add_task(broadcast_order, "order_updated", updated)
+    return updated

@@ -1,0 +1,65 @@
+import { useState } from "react";
+import { Outlet, useNavigate } from "react-router";
+import { useOrder } from "../OrderContext.jsx";
+import { useLiveOrders } from "../useLiveOrders.js";
+
+// Wraps every screen of the server app. It keeps one live connection open while
+// the server moves between screens, shares the live orders with those screens,
+// and pops up a banner (and vibrates) when one of this server's orders is ready.
+export default function ServerShell() {
+  const { serverName } = useOrder();
+  const navigate = useNavigate();
+  const [alertIds, setAlertIds] = useState([]);
+
+  const live = useLiveOrders({
+    onMessage: ({ type, order }) => {
+      if (type === "order_updated" && order.status === "ready" && order.server_name === serverName) {
+        setAlertIds((ids) => (ids.includes(order.id) ? ids : [...ids, order.id]));
+        navigator.vibrate?.([200, 100, 200]); // not supported on iPhone; ignored there
+      }
+    },
+  });
+
+  // Only show alerts for orders that are still waiting to be served.
+  const alerts = alertIds
+    .map((id) => live.orders?.find((o) => o.id === id && o.status === "ready"))
+    .filter(Boolean);
+
+  function dismiss(id) {
+    setAlertIds((ids) => ids.filter((x) => x !== id));
+  }
+
+  return (
+    <>
+      <Outlet context={live} />
+
+      {alerts.length > 0 && (
+        <div role="alert" className="fixed inset-x-0 top-0 z-50 grid gap-2 p-2">
+          {alerts.map((order) => (
+            <div
+              key={order.id}
+              className="mx-auto flex w-full max-w-xl items-center gap-2 rounded-2xl bg-emerald-600 p-3 text-white shadow-xl ring-4 ring-emerald-300"
+            >
+              <p className="flex-1 text-xl font-bold">{order.table_label} is ready to serve!</p>
+              <button
+                onClick={() => {
+                  dismiss(order.id);
+                  navigate("/my-orders");
+                }}
+                className="min-h-12 rounded-xl bg-white px-4 text-lg font-bold text-emerald-800"
+              >
+                View
+              </button>
+              <button
+                onClick={() => dismiss(order.id)}
+                className="min-h-12 rounded-xl bg-emerald-800 px-4 text-lg font-bold"
+              >
+                OK
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

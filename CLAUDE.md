@@ -21,6 +21,13 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 - The server's name and the unsent order (including its id) live in `OrderContext.jsx` and are saved to localStorage.
 - Mobile-first: tap targets at least 44px, minimal taps, readable at a glance.
 
+## Real time
+
+- WebSocket at `/ws`. The back end broadcasts `{"type": "order_created" | "order_updated", "order": {...full order...}}` after a real create (not an idempotent replay) and after each status change. Clients send nothing.
+- `frontend/src/useLiveOrders.js` is the only WebSocket client: open socket → hold messages → load `GET /api/orders?status=active` → apply held messages → apply live ones. Reconnects with backoff and reloads the snapshot each time.
+- The server app opens one connection in `components/ServerShell.jsx` (shared to screens via `useOutletContext`); `/kitchen` opens its own.
+- Broadcasting is in-memory (`backend/app/realtime.py`), so the back end must run as a **single process/instance**. Multiple workers would need Redis pub/sub.
+
 ## How we work
 
 - Build in small steps. Never build beyond the step the user asks for.

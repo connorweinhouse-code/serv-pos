@@ -25,6 +25,13 @@ export function timeAgo(isoDate) {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min ago`;
 }
 
+// Stopwatch-style "m:ss" since a time, e.g. "12:05". `now` is passed in so a whole
+// screen can share one ticking clock.
+export function formatElapsed(isoDate, now) {
+  const seconds = Math.max(0, Math.floor((now - Date.parse(isoDate)) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 export function newOrderId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   // Browsers only offer randomUUID on https or localhost. This fallback builds the
