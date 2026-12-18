@@ -24,7 +24,8 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 - **Order ids** are UUIDs created on the client (the server's phone), not by the database.
 - **Order creation must be idempotent:** sending the same order (same id) twice must not create a duplicate; the second request returns the existing order.
 - **Ticket statuses:** `new`, `in_progress`, `ready`, `served`, `cancelled`.
-- **Status only moves forward:** `new → in_progress → ready → served`. `cancelled` is a final state. A status may never move backward, and nothing leaves `served` or `cancelled`.
+- **Status only moves forward, one step at a time.** The only allowed moves are `new → in_progress`, `in_progress → ready`, `ready → served`, and `new → cancelled`. Anything else (backward, skipping a step, or leaving `served`/`cancelled`) is rejected with 409. Every change is recorded in `order_events`.
+- **Timestamps** (`created_at`, `updated_at`) are set by the server in UTC, never taken from the client.
 
 ## Running locally
 
@@ -34,6 +35,7 @@ Back end (from `backend/`):
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+python -m app.seed          # first time only: tables T1-T12 and a sample menu
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -43,5 +45,7 @@ Front end (from `frontend/`), in a second terminal:
 npm install
 npm run dev
 ```
+
+The local SQLite database is `backend/serv_pos.db` (git-ignored). Set `DATABASE_URL` to use another database. Delete the file and re-run the seed to start fresh.
 
 The Vite dev server (http://localhost:5173) forwards `/api` requests to the back end on port 8000.
