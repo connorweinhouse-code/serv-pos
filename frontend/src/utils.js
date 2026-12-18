@@ -32,6 +32,18 @@ export function formatElapsed(isoDate, now) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+// Midnight at the start of today on this device, as an ISO time for the API.
+export function startOfToday() {
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  return midnight.toISOString();
+}
+
+// Wall-clock time like "7:42 PM".
+export function formatClock(isoDate) {
+  return new Date(isoDate).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 export function newOrderId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   // Browsers only offer randomUUID on https or localhost. This fallback builds the

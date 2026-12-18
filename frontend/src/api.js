@@ -53,3 +53,14 @@ export function getActiveOrders() {
 export function updateOrderStatus(orderId, status) {
   return request(`/api/orders/${orderId}`, { method: "PATCH", body: JSON.stringify({ status }) });
 }
+
+// This server's orders created since `since` (an ISO time), any status, newest first.
+export function getOrderHistory(serverName, since) {
+  const params = new URLSearchParams({ status: "history", since, server_name: serverName });
+  return request(`/api/orders?${params}`);
+}
+
+// The most recently finished (ready or served) orders, newest first.
+export function getRecentlyCompleted(limit = 10) {
+  return request(`/api/orders?status=completed&limit=${limit}`);
+}

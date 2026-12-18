@@ -17,14 +17,16 @@ class OrderStatus(str, Enum):
 
 
 ACTIVE_STATUSES = (OrderStatus.new, OrderStatus.in_progress, OrderStatus.ready)
+COMPLETED_STATUSES = (OrderStatus.ready, OrderStatus.served)
 
-# The only moves allowed. Anything not listed (backward, skipping, or out of a
-# final state) is rejected.
+# The only moves allowed. Anything not listed (skipping, or out of cancelled)
+# is rejected. The single backward move is the kitchen's "Recall": a ready or
+# served order goes back to in_progress (e.g. a dish has to be remade).
 ALLOWED_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
     OrderStatus.new: {OrderStatus.in_progress, OrderStatus.cancelled},
     OrderStatus.in_progress: {OrderStatus.ready},
-    OrderStatus.ready: {OrderStatus.served},
-    OrderStatus.served: set(),
+    OrderStatus.ready: {OrderStatus.served, OrderStatus.in_progress},
+    OrderStatus.served: {OrderStatus.in_progress},
     OrderStatus.cancelled: set(),
 }
 

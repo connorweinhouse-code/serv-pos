@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { updateOrderStatus } from "../api.js";
+import CompletedDrawer from "../components/CompletedDrawer.jsx";
 import { useLiveOrders } from "../useLiveOrders.js";
 import { formatElapsed } from "../utils.js";
 
@@ -23,10 +24,13 @@ const NEXT_STEP = {
 
 export default function KitchenScreen() {
   const [highlighted, setHighlighted] = useState(() => new Set());
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [changeCount, setChangeCount] = useState(0); // tells the drawer to reload
   const now = useNow(1000);
 
   const { orders, connected, applyOrder } = useLiveOrders({
     onMessage: ({ type, order }) => {
+      setChangeCount((n) => n + 1);
       if (type !== "order_created") return;
       setHighlighted((ids) => new Set(ids).add(order.id));
       setTimeout(() => {
@@ -82,6 +86,12 @@ export default function KitchenScreen() {
             <span className={`size-3 rounded-full ${connected ? "bg-emerald-400" : "animate-pulse bg-red-400"}`} />
             {connected ? "Live" : "Reconnecting…"}
           </span>
+          <button
+            onClick={() => setDrawerOpen(true)}
+            className="min-h-12 rounded-xl bg-slate-800 px-4 text-lg font-bold active:bg-slate-700"
+          >
+            Recently completed
+          </button>
         </div>
       </header>
 
@@ -109,6 +119,13 @@ export default function KitchenScreen() {
           </section>
         )}
       </main>
+
+      <CompletedDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        changeCount={changeCount}
+        onRecalled={applyOrder}
+      />
     </div>
   );
 }

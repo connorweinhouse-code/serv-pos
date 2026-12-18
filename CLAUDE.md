@@ -21,6 +21,10 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 - The server's name and the unsent order (including its id) live in `OrderContext.jsx` and are saved to localStorage.
 - Mobile-first: tap targets at least 44px, minimal taps, readable at a glance.
 
+## Order queries
+
+`GET /api/orders` takes `status=active` (oldest first), `status=history&since=<ISO time>` (every status, newest first; the client sends its own local midnight so "today" matches the restaurant's time zone), or `status=completed` (ready/served, most recently finished first, default limit 10). It also takes optional `server_name` and `limit` filters.
+
 ## Real time
 
 - WebSocket at `/ws`. The back end broadcasts `{"type": "order_created" | "order_updated", "order": {...full order...}}` after a real create (not an idempotent replay) and after each status change. Clients send nothing.
@@ -38,7 +42,9 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 - **Order ids** are UUIDs created on the client (the server's phone), not by the database.
 - **Order creation must be idempotent:** sending the same order (same id) twice must not create a duplicate; the second request returns the existing order.
 - **Ticket statuses:** `new`, `in_progress`, `ready`, `served`, `cancelled`.
-- **Status only moves forward, one step at a time.** The only allowed moves are `new → in_progress`, `in_progress → ready`, `ready → served`, and `new → cancelled`. Anything else (backward, skipping a step, or leaving `served`/`cancelled`) is rejected with 409. Every change is recorded in `order_events`.
+- **Status only moves forward, one step at a time.** The allowed moves are `new → in_progress`, `in_progress → ready`, `ready → served`, and `new → cancelled`.
+- **One exception, the kitchen's "Recall":** `ready → in_progress` and `served → in_progress` (a dish has to be remade). No other backward move is allowed, and nothing leaves `cancelled`.
+- Anything else (backward, skipping a step) is rejected with 409. Every change, recalls included, is recorded in `order_events`.
 - **Timestamps** (`created_at`, `updated_at`) are set by the server in UTC, never taken from the client.
 
 ## Running locally

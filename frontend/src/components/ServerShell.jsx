@@ -10,9 +10,12 @@ export default function ServerShell() {
   const { serverName } = useOrder();
   const navigate = useNavigate();
   const [alertIds, setAlertIds] = useState([]);
+  // Goes up by one on every live change, so screens like History know to reload.
+  const [changeCount, setChangeCount] = useState(0);
 
   const live = useLiveOrders({
     onMessage: ({ type, order }) => {
+      setChangeCount((n) => n + 1);
       if (type === "order_updated" && order.status === "ready" && order.server_name === serverName) {
         setAlertIds((ids) => (ids.includes(order.id) ? ids : [...ids, order.id]));
         navigator.vibrate?.([200, 100, 200]); // not supported on iPhone; ignored there
@@ -31,7 +34,7 @@ export default function ServerShell() {
 
   return (
     <>
-      <Outlet context={live} />
+      <Outlet context={{ ...live, changeCount }} />
 
       {alerts.length > 0 && (
         <div role="alert" className="fixed inset-x-0 top-0 z-50 grid gap-2 p-2">

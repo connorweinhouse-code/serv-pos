@@ -7,6 +7,7 @@ import MenuScreen from "./screens/MenuScreen.jsx";
 import ItemScreen from "./screens/ItemScreen.jsx";
 import ReviewScreen from "./screens/ReviewScreen.jsx";
 import MyOrdersScreen from "./screens/MyOrdersScreen.jsx";
+import HistoryScreen from "./screens/HistoryScreen.jsx";
 import KitchenScreen from "./screens/KitchenScreen.jsx";
 
 // Every server screen except "pick your name" needs to know who the server is.
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/menu/item/:itemId" element={<ItemScreen />} />
         <Route path="/order" element={<ReviewScreen />} />
         <Route path="/my-orders" element={<MyOrdersScreen />} />
+        <Route path="/history" element={<HistoryScreen />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/tables" replace />} />

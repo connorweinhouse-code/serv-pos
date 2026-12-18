@@ -2,15 +2,11 @@ import { useState } from "react";
 import { Link, useOutletContext } from "react-router";
 import { updateOrderStatus } from "../api.js";
 import Layout, { HeaderLink } from "../components/Layout.jsx";
+import OrdersTabs from "../components/OrdersTabs.jsx";
 import { Loading, primaryClass } from "../components/ui.jsx";
 import { useOrder } from "../OrderContext.jsx";
+import { STATUS } from "../orderStatus.js";
 import { timeAgo } from "../utils.js";
-
-const STATUS = {
-  new: { label: "New", badge: "bg-sky-100 text-sky-800", card: "bg-white" },
-  in_progress: { label: "In progress", badge: "bg-amber-100 text-amber-900", card: "bg-white" },
-  ready: { label: "Ready to serve", badge: "bg-emerald-600 text-white", card: "bg-emerald-50 ring-2 ring-emerald-500" },
-};
 
 export default function MyOrdersScreen() {
   const { serverName } = useOrder();
@@ -20,6 +16,7 @@ export default function MyOrdersScreen() {
 
   return (
     <Layout title="My orders" subtitle={serverName} back="/tables" action={<HeaderLink to="/tables">New order</HeaderLink>}>
+      <OrdersTabs />
       {!connected && allOrders && (
         <p role="status" className="mb-3 rounded-lg bg-amber-100 p-3 font-semibold text-amber-900">
           Connection lost. Reconnecting…

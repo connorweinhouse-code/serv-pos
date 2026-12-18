@@ -1,8 +1,18 @@
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    HTTPException,
+    Query,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
@@ -11,6 +21,7 @@ from sqlmodel import Session, col, select
 from app.db import get_session, init_db
 from app.models import (
     ACTIVE_STATUSES,
+    COMPLETED_STATUSES,
     ALLOWED_TRANSITIONS,
     DiningTable,
     MenuItem,
@@ -192,11 +203,53 @@ def create_order(
 
 
 @app.get("/api/orders", response_model=list[OrderRead])
-def list_orders(session: SessionDep, status: Literal["active"] | None = None):
-    statement = select(Order).options(*ORDER_LOAD_OPTIONS).order_by(Order.created_at, Order.id)
+def list_orders(
+    session: SessionDep,
+    status: Annotated[
+        Literal["active", "history", "completed"] | None,
+        Query(
+            description="active: new/in_progress/ready, oldest first. "
+            "history: every status created since `since`, newest first. "
+            "completed: ready/served, most recently finished first."
+        ),
+    ] = None,
+    since: Annotated[
+        datetime | None,
+        Query(description="Only orders created at or after this time (ISO 8601). Required for history."),
+    ] = None,
+    server_name: Annotated[str | None, Query(description="Only this server's orders.")] = None,
+    limit: Annotated[int | None, Query(ge=1, le=200, description="At most this many orders.")] = None,
+):
+    statement = select(Order).options(*ORDER_LOAD_OPTIONS)
+
     if status == "active":
-        statement = statement.where(col(Order.status).in_(ACTIVE_STATUSES))
+        statement = statement.where(col(Order.status).in_(ACTIVE_STATUSES)).order_by(Order.created_at, Order.id)
+    elif status == "history":
+        if since is None:
+            raise HTTPException(422, "status=history needs a `since` time, e.g. the start of today")
+        statement = statement.order_by(col(Order.created_at).desc(), col(Order.id).desc())
+    elif status == "completed":
+        statement = statement.where(col(Order.status).in_(COMPLETED_STATUSES)).order_by(
+            col(Order.updated_at).desc(), col(Order.id).desc()
+        )
+        limit = limit or 10
+    else:
+        statement = statement.order_by(Order.created_at, Order.id)
+
+    if since is not None:
+        statement = statement.where(Order.created_at >= as_utc(since))
+    if server_name:
+        statement = statement.where(Order.server_name == server_name)
+    if limit:
+        statement = statement.limit(limit)
     return [to_order_read(order) for order in session.exec(statement).all()]
+
+
+def as_utc(value: datetime) -> datetime:
+    # A time sent without an offset is taken to be UTC; others are converted to UTC.
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 @app.patch("/api/orders/{order_id}", response_model=OrderRead)
