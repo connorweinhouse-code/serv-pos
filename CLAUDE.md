@@ -14,6 +14,13 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 - **Deploy:** Render, as one web service where FastAPI also serves the built React files.
 - **Folders:** `backend/` (Python) and `frontend/` (React).
 
+## Front-end layout
+
+- One component per screen in `frontend/src/screens/`; shared pieces in `frontend/src/components/`.
+- All back-end calls go through `frontend/src/api.js`.
+- The server's name and the unsent order (including its id) live in `OrderContext.jsx` and are saved to localStorage.
+- Mobile-first: tap targets at least 44px, minimal taps, readable at a glance.
+
 ## How we work
 
 - Build in small steps. Never build beyond the step the user asks for.

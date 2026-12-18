@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+body {
+  background-color: var(--color-slate-100);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Respond to taps immediately (no double-tap-to-zoom delay). */
+button,
+a,
+label {
+  touch-action: manipulation;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
