@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { changeOrderStatus } from "../api.js";
+import AvailabilityDrawer from "../components/AvailabilityDrawer.jsx";
 import CompletedDrawer from "../components/CompletedDrawer.jsx";
 import ConnectionBanner from "../components/ConnectionBanner.jsx";
 import SwitchRoleLink from "../components/SwitchRoleLink.jsx";
+import { useMenu } from "../menuStore.js";
 import { useLiveOrders } from "../useLiveOrders.js";
 import { formatElapsed } from "../utils.js";
 
@@ -35,6 +37,9 @@ const NEXT_STEP = {
 export default function KitchenScreen() {
   const [highlighted, setHighlighted] = useState(() => new Set());
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { data: menu } = useMenu();
+  const soldOutCount = menu?.flatMap((group) => group.items).filter((item) => !item.available).length ?? 0;
   const [changeCount, setChangeCount] = useState(0); // tells the drawer to reload
   // order id -> { message, updatedAt }. Kept here, not in the ticket, because a
   // ticket that moves between sections is rebuilt and would lose its message.
@@ -99,6 +104,14 @@ export default function KitchenScreen() {
               <strong>{count("ready")}</strong> ready
             </span>
             <button
+              onClick={() => setMenuOpen(true)}
+              className={`min-h-12 rounded-xl px-4 text-lg font-bold ${
+                soldOutCount > 0 ? "bg-red-700 active:bg-red-600" : "bg-slate-800 active:bg-slate-700"
+              }`}
+            >
+              Menu availability{soldOutCount > 0 ? ` · ${soldOutCount} sold out` : ""}
+            </button>
+            <button
               onClick={() => setDrawerOpen(true)}
               className="min-h-12 rounded-xl bg-slate-800 px-4 text-lg font-bold active:bg-slate-700"
             >
@@ -132,6 +145,8 @@ export default function KitchenScreen() {
           </section>
         )}
       </main>
+
+      <AvailabilityDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
 
       <CompletedDrawer
         open={drawerOpen}

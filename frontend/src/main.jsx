@@ -4,6 +4,9 @@ import { BrowserRouter } from "react-router";
 import App from "./App.jsx";
 import { OrderProvider } from "./OrderContext.jsx";
 import "./index.css";
+import { startAppUpdates } from "./appUpdates.js";
+
+startAppUpdates();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

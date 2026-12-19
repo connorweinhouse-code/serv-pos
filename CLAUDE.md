@@ -22,13 +22,17 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 - Routes: `/` is the home screen (pick Server or Kitchen display; the choice is saved in localStorage as `servpos.role` and skips the home screen next time), the server app lives under `/server/...`, and the kitchen at `/kitchen`. Both views have a "Switch role" link that clears the saved role.
 - Mobile-first: tap targets at least 44px, minimal taps, readable at a glance.
 
+## Menu availability ("86")
+
+`PATCH /api/menu/{id}` with `{"available": bool}` marks an item sold out or back. The kitchen's "Menu availability" panel (`components/AvailabilityDrawer.jsx`) calls it. On the front end the menu lives in `frontend/src/menuStore.js` (one shared copy; `useMenu()` for screens). `useLiveOrders` applies `menu_item_updated` messages to it and re-downloads the menu after every snapshot reload. Sold-out items can't be added, and Review blocks sending until they're removed. `POST /api/orders` still rejects unavailable items with 422 as the final check.
+
 ## Order queries
 
 `GET /api/orders` takes `status=active` (oldest `placed_at` first), `status=history&since=<ISO time>` (every status placed since then, newest first; the client sends its own local midnight so "today" matches the restaurant's time zone), or `status=completed` (ready/served, most recently finished first, default limit 10). It also takes optional `server_name` and `limit` filters.
 
 ## Real time
 
-- WebSocket at `/ws`. The back end broadcasts `{"type": "order_created" | "order_updated", "order": {...full order...}}` after a real create (not an idempotent replay) and after each status change. Clients send nothing.
+- WebSocket at `/ws`. The back end broadcasts `{"type": "order_created" | "order_updated", "order": {...full order...}}` after a real create (not an idempotent replay) and after each status change, and `{"type": "menu_item_updated", "item": {...}}` after `PATCH /api/menu/{id}`. Clients send nothing.
 - `frontend/src/useLiveOrders.js` is the only WebSocket client: open socket → hold messages → load `GET /api/orders?status=active` → apply held messages → apply live ones. Reconnects with backoff (1s doubling to 30s) and reloads the snapshot each time; also reloads every 30s and when the app returns to the foreground. It reports `status`: `live`, `reconnecting` or `offline` (from `navigator.onLine`), shown by `components/ConnectionBanner.jsx` on both views.
 - **Outbox:** an order that fails to send for lack of connection (it remembers when Send was tapped, for `placed_at`) (network error or 5xx, `error.retryable` in `api.js`) is kept in `OrderContext` (localStorage `servpos.outbox`, same order id) and retried by `ServerShell` when the connection is live. A 4xx rejection stays on the Review screen (or, from the outbox, is shown with a Discard button).
 - **Kitchen conflicts:** status buttons use `changeOrderStatus` in `api.js`; on 409 it fetches `GET /api/orders/{id}` so the ticket shows the real status.
@@ -84,7 +88,7 @@ cd ../backend && source .venv/bin/activate
 DATABASE_URL=sqlite:////tmp/serv_pos_prod.db uvicorn app.main:app --port 8001
 ```
 
-Open http://localhost:8001. An empty database is seeded automatically on startup. The service worker only runs in the built app, not under `npm run dev`.
+Open http://localhost:8001. An empty database is seeded automatically on startup. The service worker only runs in the built app, not under `npm run dev`. Updates: `frontend/src/appUpdates.js` (registered from `main.jsx`, plugin in `prompt` mode) checks for a new version when the app returns to the foreground and every 30 minutes, then reloads once to switch, but never while on an item screen (`/server/menu/item/...`), where unsaved notes would be lost.
 
 ## Deploy (Render)
 

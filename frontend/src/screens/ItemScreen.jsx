@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router";
-import { getMenu } from "../api.js";
 import Layout from "../components/Layout.jsx";
 import { ErrorMessage, Loading, PrimaryButton, StepButton } from "../components/ui.jsx";
 import { useOrder } from "../OrderContext.jsx";
-import { useAsync } from "../useAsync.js";
+import { useMenu } from "../menuStore.js";
 import { formatPrice } from "../utils.js";
 
 export default function ItemScreen() {
@@ -12,7 +11,7 @@ export default function ItemScreen() {
   const { draft, addLine } = useOrder();
   const navigate = useNavigate();
   const location = useLocation();
-  const { data: menu, loading, error, retry } = useAsync(getMenu);
+  const { data: menu, loading, error, retry } = useMenu();
 
   const [quantity, setQuantity] = useState(1);
   const [selectedIds, setSelectedIds] = useState([]);

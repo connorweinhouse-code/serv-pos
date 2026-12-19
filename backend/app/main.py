@@ -40,6 +40,7 @@ from app.seed import seed
 from app.schemas import (
     MenuCategory,
     MenuItemRead,
+    MenuItemUpdate,
     ModifierRead,
     OrderCreate,
     OrderItemRead,
@@ -137,6 +138,27 @@ def get_menu(session: SessionDep):
     for item in session.exec(statement).all():
         groups.setdefault(item.category, []).append(MenuItemRead.model_validate(item))
     return [MenuCategory(category=name, items=items) for name, items in groups.items()]
+
+
+@app.patch("/api/menu/{item_id}", response_model=MenuItemRead)
+def update_menu_item(
+    item_id: int, payload: MenuItemUpdate, background_tasks: BackgroundTasks, session: SessionDep
+):
+    # The kitchen's "86" switch: mark an item sold out (or back in stock) and tell
+    # every phone right away. POST /api/orders still rejects unavailable items.
+    statement = select(MenuItem).where(MenuItem.id == item_id).options(selectinload(MenuItem.modifiers))
+    item = session.exec(statement).first()
+    if item is None:
+        raise HTTPException(404, "Menu item not found")
+    item.available = payload.available
+    session.add(item)
+    session.commit()
+    session.refresh(item)
+    updated = MenuItemRead.model_validate(item)
+    background_tasks.add_task(
+        manager.broadcast, {"type": "menu_item_updated", "item": updated.model_dump(mode="json")}
+    )
+    return updated
 
 
 @app.post("/api/orders", response_model=OrderRead, status_code=201)

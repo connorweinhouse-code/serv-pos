@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router";
 import { createOrder } from "../api.js";
 import Layout, { HeaderLink } from "../components/Layout.jsx";
 import { PrimaryButton, StepButton, primaryClass, secondaryClass } from "../components/ui.jsx";
+import { useMenu } from "../menuStore.js";
 import { useOrder } from "../OrderContext.jsx";
 import { formatPrice, lineTotalCents, orderTotalCents } from "../utils.js";
 
@@ -13,6 +14,7 @@ export default function ReviewScreen() {
   const [error, setError] = useState(null);
   const [sent, setSent] = useState(null); // { id, table, queued } once the order is sent or saved
   const sendingRef = useRef(false); // blocks a fast double-tap before the button re-renders as disabled
+  const { data: menu } = useMenu(); // live: updates when the kitchen marks an item sold out
 
   if (sent) {
     // A saved order flips to "sent" here as soon as the outbox delivers it.
@@ -51,6 +53,11 @@ export default function ReviewScreen() {
 
   const lines = draft.lines;
   const total = orderTotalCents(lines);
+  // Items the kitchen has marked sold out since they were added to this order.
+  const soldOutIds = new Set(
+    menu?.flatMap((group) => group.items).filter((item) => !item.available).map((item) => item.id) ?? []
+  );
+  const soldOutCount = lines.filter((line) => soldOutIds.has(line.menuItemId)).length;
 
   async function send() {
     if (sendingRef.current) return;
@@ -100,12 +107,18 @@ export default function ReviewScreen() {
 
   const footer = (
     <>
-      {error && (
+      {soldOutCount > 0 ? (
         <p role="alert" className="mb-2 rounded-lg bg-red-50 p-3 font-semibold text-red-800">
-          Not sent: {error}
+          Remove the sold-out item{soldOutCount === 1 ? "" : "s"} to send this order.
         </p>
+      ) : (
+        error && (
+          <p role="alert" className="mb-2 rounded-lg bg-red-50 p-3 font-semibold text-red-800">
+            Not sent: {error}
+          </p>
+        )
       )}
-      <PrimaryButton onClick={send} disabled={sending || lines.length === 0}>
+      <PrimaryButton onClick={send} disabled={sending || lines.length === 0 || soldOutCount > 0}>
         {sending ? "Sending…" : error ? `Try again · ${formatPrice(total)}` : `Send to kitchen · ${formatPrice(total)}`}
       </PrimaryButton>
     </>
@@ -129,7 +142,15 @@ export default function ReviewScreen() {
       ) : (
         <ul className="grid gap-3">
           {lines.map((line) => (
-            <li key={line.key} className="rounded-xl bg-white p-4 shadow-sm">
+            <li
+              key={line.key}
+              className={`rounded-xl p-4 shadow-sm ${soldOutIds.has(line.menuItemId) ? "bg-red-50 ring-2 ring-red-500" : "bg-white"}`}
+            >
+              {soldOutIds.has(line.menuItemId) && (
+                <p className="mb-2 inline-block rounded-full bg-red-600 px-3 py-0.5 text-sm font-bold text-white">
+                  Sold out: remove this item
+                </p>
+              )}
               <div className="flex justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-lg font-semibold">{line.name}</p>

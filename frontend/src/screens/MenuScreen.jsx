@@ -1,17 +1,16 @@
 import { useEffect } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { getMenu } from "../api.js";
 import Layout from "../components/Layout.jsx";
 import { ErrorMessage, Loading, primaryClass } from "../components/ui.jsx";
 import { useOrder } from "../OrderContext.jsx";
-import { useAsync } from "../useAsync.js";
+import { useMenu } from "../menuStore.js";
 import { countItems, formatPrice, orderTotalCents } from "../utils.js";
 
 export default function MenuScreen() {
   const { serverName, draft, notice, clearNotice } = useOrder();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const { data: menu, loading, error, retry } = useAsync(getMenu);
+  const { data: menu, loading, error, retry } = useMenu();
 
   // Hide the "Added ..." message after a moment.
   useEffect(() => {

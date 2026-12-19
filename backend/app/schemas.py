@@ -43,6 +43,11 @@ class StatusUpdate(BaseModel):
     status: OrderStatus
 
 
+class MenuItemUpdate(BaseModel):
+    # "86" an item (sold out) with false; bring it back with true.
+    available: bool
+
+
 # ---- Responses ----
 
 class TableRead(BaseModel):

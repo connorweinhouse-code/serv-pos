@@ -43,7 +43,8 @@ function errorMessage(data, status) {
 // if the server can't be reached, the last saved copy is used instead.
 const sessionCache = new Map(); // path -> promise of the data
 
-function getRarelyChanging(path) {
+function getRarelyChanging(path, { fresh = false } = {}) {
+  if (fresh) sessionCache.delete(path); // skip this session's copy and ask the server again
   if (!sessionCache.has(path)) {
     const storageKey = `servpos.cache:${path}`;
     const promise = request(path)
@@ -70,8 +71,23 @@ export function getTables() {
   return getRarelyChanging("/api/tables");
 }
 
-export function getMenu() {
-  return getRarelyChanging("/api/menu");
+// Pass { fresh: true } to re-download (e.g. after reconnecting, in case items were 86'd).
+export function getMenu(options) {
+  return getRarelyChanging("/api/menu", options);
+}
+
+// Keep the saved offline copy of the menu up to date after a live change.
+export function saveMenuCopy(menu) {
+  try {
+    localStorage.setItem("servpos.cache:/api/menu", JSON.stringify(menu));
+  } catch {
+    // storage full or blocked: only the offline copy is affected
+  }
+}
+
+// The kitchen's "86" switch: available=false marks the item sold out.
+export function setMenuItemAvailable(itemId, available) {
+  return request(`/api/menu/${itemId}`, { method: "PATCH", body: JSON.stringify({ available }) });
 }
 
 export function createOrder(order) {

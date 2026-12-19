@@ -10,7 +10,10 @@ export default defineConfig({
     // Makes the app installable ("Add to Home Screen") and caches the app shell
     // (HTML, JS, CSS, icons) so it still opens on a weak or dropped connection.
     VitePWA({
-      registerType: "autoUpdate", // a new deploy replaces the cached app on the next visit
+      // "prompt": a new version waits until src/appUpdates.js decides it's safe to
+      // switch (it then reloads the page once). Registered from src/main.jsx.
+      registerType: "prompt",
+      injectRegister: false,
       includeAssets: ["favicon.svg", "apple-touch-icon.png"],
       manifest: {
         name: "Serv POS",
