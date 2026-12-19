@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router";
 import Layout from "../components/Layout.jsx";
+import SwitchRoleLink from "../components/SwitchRoleLink.jsx";
 import { useOrder } from "../OrderContext.jsx";
 
 const SERVERS = ["Ana", "Ben", "Cara", "Dev"];
@@ -10,11 +11,11 @@ export default function ServerScreen() {
 
   function choose(name) {
     setServerName(name);
-    navigate("/tables", { replace: true });
+    navigate("/server/tables", { replace: true });
   }
 
   return (
-    <Layout title="Who's working?" back={serverName ? "/tables" : undefined}>
+    <Layout title="Who's working?" back={serverName ? "/server/tables" : undefined}>
       <div className="grid gap-3">
         {SERVERS.map((name) => (
           <button
@@ -27,6 +28,10 @@ export default function ServerScreen() {
             {name}
           </button>
         ))}
+      </div>
+
+      <div className="mt-8 text-center">
+        <SwitchRoleLink />
       </div>
     </Layout>
   );

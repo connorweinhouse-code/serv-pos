@@ -45,7 +45,7 @@ export default function HistoryScreen() {
     }`;
 
   return (
-    <Layout title="My orders" subtitle={serverName} back="/tables" action={<HeaderLink to="/tables">New order</HeaderLink>}>
+    <Layout title="My orders" subtitle={serverName} back="/server/tables" action={<HeaderLink to="/server/tables">New order</HeaderLink>}>
       <OrdersTabs />
 
       {error && !orders && <ErrorMessage error={error} />}

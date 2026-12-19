@@ -8,10 +8,10 @@ export default function OrdersTabs() {
     }`;
   return (
     <nav className="mb-4 flex gap-1 rounded-xl bg-white p-1 shadow-sm">
-      <NavLink to="/my-orders" replace className={tab}>
+      <NavLink to="/server/my-orders" replace className={tab}>
         Active
       </NavLink>
-      <NavLink to="/history" replace className={tab}>
+      <NavLink to="/server/history" replace className={tab}>
         History
       </NavLink>
     </nav>

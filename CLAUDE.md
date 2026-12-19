@@ -19,6 +19,7 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 - One component per screen in `frontend/src/screens/`; shared pieces in `frontend/src/components/`.
 - All back-end calls go through `frontend/src/api.js`.
 - The server's name and the unsent order (including its id) live in `OrderContext.jsx` and are saved to localStorage.
+- Routes: `/` is the home screen (pick Server or Kitchen display; the choice is saved in localStorage as `servpos.role` and skips the home screen next time), the server app lives under `/server/...`, and the kitchen at `/kitchen`. Both views have a "Switch role" link that clears the saved role.
 - Mobile-first: tap targets at least 44px, minimal taps, readable at a glance.
 
 ## Order queries

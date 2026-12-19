@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { updateOrderStatus } from "../api.js";
 import CompletedDrawer from "../components/CompletedDrawer.jsx";
+import SwitchRoleLink from "../components/SwitchRoleLink.jsx";
 import { useLiveOrders } from "../useLiveOrders.js";
 import { formatElapsed } from "../utils.js";
 
@@ -67,7 +68,10 @@ export default function KitchenScreen() {
   return (
     <div className="min-h-dvh bg-slate-950 text-white">
       <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-950/95 px-6 py-4">
-        <h1 className="text-3xl font-black">Kitchen</h1>
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-3xl font-black">Kitchen</h1>
+          <SwitchRoleLink className="text-slate-400" />
+        </div>
         <div className="flex items-center gap-6 text-xl">
           <span>
             <strong>{count("new")}</strong> new

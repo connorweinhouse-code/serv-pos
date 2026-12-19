@@ -15,7 +15,7 @@ export default function MyOrdersScreen() {
   const orders = allOrders?.filter((order) => order.server_name === serverName);
 
   return (
-    <Layout title="My orders" subtitle={serverName} back="/tables" action={<HeaderLink to="/tables">New order</HeaderLink>}>
+    <Layout title="My orders" subtitle={serverName} back="/server/tables" action={<HeaderLink to="/server/tables">New order</HeaderLink>}>
       <OrdersTabs />
       {!connected && allOrders && (
         <p role="status" className="mb-3 rounded-lg bg-amber-100 p-3 font-semibold text-amber-900">
@@ -26,7 +26,7 @@ export default function MyOrdersScreen() {
       {orders?.length === 0 && (
         <div className="rounded-xl bg-white p-6 text-center shadow-sm">
           <p className="mb-4 text-lg text-slate-600">No active orders.</p>
-          <Link to="/tables" className={primaryClass}>
+          <Link to="/server/tables" className={primaryClass}>
             Start an order
           </Link>
         </div>

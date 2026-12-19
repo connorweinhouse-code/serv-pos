@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router";
 import { getTables } from "../api.js";
 import Layout, { HeaderLink } from "../components/Layout.jsx";
+import SwitchRoleLink from "../components/SwitchRoleLink.jsx";
 import { ErrorMessage, Loading } from "../components/ui.jsx";
 import { useOrder } from "../OrderContext.jsx";
 import { useAsync } from "../useAsync.js";
@@ -14,30 +15,30 @@ export default function TablesScreen() {
 
   function pick(table) {
     if (draft?.table.id === table.id) {
-      navigate("/menu");
+      navigate("/server/menu");
       return;
     }
     if (itemCount > 0 && !window.confirm(`Discard the unsent ${draft.table.label} order (${itemCount} items)?`)) {
       return;
     }
     startOrder(table);
-    navigate("/menu");
+    navigate("/server/menu");
   }
 
   return (
-    <Layout title="Pick a table" action={<HeaderLink to="/my-orders">My orders</HeaderLink>}>
+    <Layout title="Pick a table" action={<HeaderLink to="/server/my-orders">My orders</HeaderLink>}>
       <div className="mb-4 flex items-center justify-between rounded-xl bg-white px-4 py-2 shadow-sm">
         <span className="text-lg">
           Server: <strong>{serverName}</strong>
         </span>
-        <Link to="/server" className="flex min-h-11 items-center px-2 font-semibold text-sky-700">
+        <Link to="/server/name" className="flex min-h-11 items-center px-2 font-semibold text-sky-700">
           Change
         </Link>
       </div>
 
       {itemCount > 0 && (
         <Link
-          to="/menu"
+          to="/server/menu"
           className="mb-4 flex min-h-14 items-center justify-between rounded-xl bg-amber-100 px-4 text-lg font-semibold text-amber-900"
         >
           <span>
@@ -65,6 +66,10 @@ export default function TablesScreen() {
           ))}
         </div>
       )}
+
+      <div className="mt-8 text-center">
+        <SwitchRoleLink />
+      </div>
     </Layout>
   );
 }

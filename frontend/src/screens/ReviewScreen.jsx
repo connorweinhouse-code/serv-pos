@@ -24,10 +24,10 @@ export default function ReviewScreen() {
           <p className="mt-2 text-2xl font-bold">{sentTable} sent to the kitchen</p>
         </div>
         <div className="grid gap-3">
-          <Link to="/tables" className={primaryClass}>
+          <Link to="/server/tables" className={primaryClass}>
             Start next order
           </Link>
-          <Link to="/my-orders" className={secondaryClass}>
+          <Link to="/server/my-orders" className={secondaryClass}>
             My orders
           </Link>
         </div>
@@ -35,7 +35,7 @@ export default function ReviewScreen() {
     );
   }
 
-  if (!draft) return <Navigate to="/tables" replace />;
+  if (!draft) return <Navigate to="/server/tables" replace />;
 
   const lines = draft.lines;
   const total = orderTotalCents(lines);
@@ -72,7 +72,7 @@ export default function ReviewScreen() {
   function discard() {
     if (window.confirm(`Discard the ${draft.table.label} order?`)) {
       clearDraft();
-      navigate("/tables");
+      navigate("/server/tables");
     }
   }
 
@@ -93,14 +93,14 @@ export default function ReviewScreen() {
     <Layout
       title="Review order"
       subtitle={`${draft.table.label} · ${serverName}`}
-      back="/menu"
-      action={<HeaderLink to="/menu">+ Add</HeaderLink>}
+      back="/server/menu"
+      action={<HeaderLink to="/server/menu">+ Add</HeaderLink>}
       footer={footer}
     >
       {lines.length === 0 ? (
         <div className="rounded-xl bg-white p-6 text-center shadow-sm">
           <p className="mb-4 text-lg text-slate-600">No items yet.</p>
-          <Link to="/menu" className={primaryClass}>
+          <Link to="/server/menu" className={primaryClass}>
             Add items
           </Link>
         </div>

@@ -20,7 +20,7 @@ export default function MenuScreen() {
     return () => clearTimeout(timer);
   }, [notice]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!draft) return <Navigate to="/tables" replace />;
+  if (!draft) return <Navigate to="/server/tables" replace />;
 
   // The chosen tab lives in the address (?category=Mains) so "back" returns to it.
   const current = menu?.find((c) => c.category === params.get("category")) ?? menu?.[0];
@@ -28,13 +28,13 @@ export default function MenuScreen() {
 
   const footer =
     itemCount > 0 ? (
-      <Link to="/order" className={primaryClass}>
+      <Link to="/server/order" className={primaryClass}>
         Review order · {itemCount} item{itemCount === 1 ? "" : "s"} · {formatPrice(orderTotalCents(draft.lines))}
       </Link>
     ) : null;
 
   return (
-    <Layout title="Menu" subtitle={`${draft.table.label} · ${serverName}`} back="/tables" footer={footer}>
+    <Layout title="Menu" subtitle={`${draft.table.label} · ${serverName}`} back="/server/tables" footer={footer}>
       {loading && <Loading />}
       {error && <ErrorMessage error={error} onRetry={retry} />}
       {menu && (
@@ -58,7 +58,7 @@ export default function MenuScreen() {
               <li key={item.id}>
                 <button
                   disabled={!item.available}
-                  onClick={() => navigate(`/menu/item/${item.id}`)}
+                  onClick={() => navigate(`/server/menu/item/${item.id}`)}
                   className="flex min-h-16 w-full items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-left shadow-sm active:bg-slate-50 disabled:opacity-50"
                 >
                   <span>

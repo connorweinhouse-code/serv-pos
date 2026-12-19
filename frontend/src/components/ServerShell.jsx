@@ -47,7 +47,7 @@ export default function ServerShell() {
               <button
                 onClick={() => {
                   dismiss(order.id);
-                  navigate("/my-orders");
+                  navigate("/server/my-orders");
                 }}
                 className="min-h-12 rounded-xl bg-white px-4 text-lg font-bold text-emerald-800"
               >

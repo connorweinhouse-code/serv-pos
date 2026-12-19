@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router";
 
 // The frame around every screen: dark header on top, page content, optional bar pinned to the bottom.
-// `back` can be a path ("/tables") or a function to run.
+// `back` can be a path ("/server/tables") or a function to run.
 export default function Layout({ title, subtitle, back, action, footer, children }) {
   const navigate = useNavigate();
 

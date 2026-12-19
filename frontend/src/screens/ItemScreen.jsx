@@ -18,12 +18,12 @@ export default function ItemScreen() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [notes, setNotes] = useState("");
 
-  if (!draft) return <Navigate to="/tables" replace />;
+  if (!draft) return <Navigate to="/server/tables" replace />;
 
   // Go back to the menu tab we came from; if this page was opened directly, go to the menu.
   function goBack() {
     if (location.key !== "default") navigate(-1);
-    else navigate("/menu", { replace: true });
+    else navigate("/server/menu", { replace: true });
   }
 
   const item = menu?.flatMap((group) => group.items).find((i) => String(i.id) === itemId);
