@@ -17,19 +17,21 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 ## Front-end layout
 
 - One component per screen in `frontend/src/screens/`; shared pieces in `frontend/src/components/`.
-- All back-end calls go through `frontend/src/api.js`.
+- All back-end calls go through `frontend/src/api.js`. Tables and menu are fetched once per session and saved to localStorage (`servpos.cache:<path>`); offline, the saved copy is used so orders can still be taken.
 - The server's name and the unsent order (including its id) live in `OrderContext.jsx` and are saved to localStorage.
 - Routes: `/` is the home screen (pick Server or Kitchen display; the choice is saved in localStorage as `servpos.role` and skips the home screen next time), the server app lives under `/server/...`, and the kitchen at `/kitchen`. Both views have a "Switch role" link that clears the saved role.
 - Mobile-first: tap targets at least 44px, minimal taps, readable at a glance.
 
 ## Order queries
 
-`GET /api/orders` takes `status=active` (oldest first), `status=history&since=<ISO time>` (every status, newest first; the client sends its own local midnight so "today" matches the restaurant's time zone), or `status=completed` (ready/served, most recently finished first, default limit 10). It also takes optional `server_name` and `limit` filters.
+`GET /api/orders` takes `status=active` (oldest `placed_at` first), `status=history&since=<ISO time>` (every status placed since then, newest first; the client sends its own local midnight so "today" matches the restaurant's time zone), or `status=completed` (ready/served, most recently finished first, default limit 10). It also takes optional `server_name` and `limit` filters.
 
 ## Real time
 
 - WebSocket at `/ws`. The back end broadcasts `{"type": "order_created" | "order_updated", "order": {...full order...}}` after a real create (not an idempotent replay) and after each status change. Clients send nothing.
-- `frontend/src/useLiveOrders.js` is the only WebSocket client: open socket → hold messages → load `GET /api/orders?status=active` → apply held messages → apply live ones. Reconnects with backoff and reloads the snapshot each time.
+- `frontend/src/useLiveOrders.js` is the only WebSocket client: open socket → hold messages → load `GET /api/orders?status=active` → apply held messages → apply live ones. Reconnects with backoff (1s doubling to 30s) and reloads the snapshot each time; also reloads every 30s and when the app returns to the foreground. It reports `status`: `live`, `reconnecting` or `offline` (from `navigator.onLine`), shown by `components/ConnectionBanner.jsx` on both views.
+- **Outbox:** an order that fails to send for lack of connection (it remembers when Send was tapped, for `placed_at`) (network error or 5xx, `error.retryable` in `api.js`) is kept in `OrderContext` (localStorage `servpos.outbox`, same order id) and retried by `ServerShell` when the connection is live. A 4xx rejection stays on the Review screen (or, from the outbox, is shown with a Discard button).
+- **Kitchen conflicts:** status buttons use `changeOrderStatus` in `api.js`; on 409 it fetches `GET /api/orders/{id}` so the ticket shows the real status.
 - The server app opens one connection in `components/ServerShell.jsx` (shared to screens via `useOutletContext`); `/kitchen` opens its own.
 - Broadcasting is in-memory (`backend/app/realtime.py`), so the back end must run as a **single process/instance**. Multiple workers would need Redis pub/sub.
 
@@ -46,7 +48,8 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 - **Status only moves forward, one step at a time.** The allowed moves are `new → in_progress`, `in_progress → ready`, `ready → served`, and `new → cancelled`.
 - **One exception, the kitchen's "Recall":** `ready → in_progress` and `served → in_progress` (a dish has to be remade). No other backward move is allowed, and nothing leaves `cancelled`.
 - Anything else (backward, skipping a step) is rejected with 409. Every change, recalls included, is recorded in `order_events`.
-- **Timestamps** (`created_at`, `updated_at`) are set by the server in UTC, never taken from the client.
+- **Timestamps** (`created_at`, `updated_at`, `placed_at`) are set by the server in UTC, never taken from the client as clock times.
+- **`placed_at`** is when the server tapped Send. It equals `created_at`, except for an order that waited in the offline outbox: the client sends `placed_ms_ago` (a duration measured on the phone, so a wrong phone clock can't skew it) and the server sets `placed_at = now - placed_ms_ago`, capped at 12 hours. Kitchen timers, "Sent …" times, the active queue order and the history filter all use `placed_at`; the kitchen tags tickets that arrived 1+ minute after being placed as "Sent late".
 
 ## Running locally
 
@@ -67,7 +70,7 @@ npm install
 npm run dev
 ```
 
-The local SQLite database is `backend/serv_pos.db` (git-ignored). Set `DATABASE_URL` to use another database. Delete the file and re-run the seed to start fresh.
+The local SQLite database is `backend/serv_pos.db` (git-ignored). Set `DATABASE_URL` to use another database. Delete the file and re-run the seed to start fresh. There are no migration tools: columns added after a table exists are added at startup in `_upgrade_existing_tables` (`backend/app/db.py`).
 
 The Vite dev server (http://localhost:5173) forwards `/api` requests to the back end on port 8000.
 

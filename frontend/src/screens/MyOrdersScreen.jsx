@@ -11,17 +11,12 @@ import { timeAgo } from "../utils.js";
 export default function MyOrdersScreen() {
   const { serverName } = useOrder();
   // Live orders come from ServerShell, which keeps the WebSocket open.
-  const { orders: allOrders, connected, applyOrder } = useOutletContext();
+  const { orders: allOrders, applyOrder } = useOutletContext();
   const orders = allOrders?.filter((order) => order.server_name === serverName);
 
   return (
     <Layout title="My orders" subtitle={serverName} back="/server/tables" action={<HeaderLink to="/server/tables">New order</HeaderLink>}>
       <OrdersTabs />
-      {!connected && allOrders && (
-        <p role="status" className="mb-3 rounded-lg bg-amber-100 p-3 font-semibold text-amber-900">
-          Connection lost. Reconnecting…
-        </p>
-      )}
       {!orders && <Loading />}
       {orders?.length === 0 && (
         <div className="rounded-xl bg-white p-6 text-center shadow-sm">
@@ -62,7 +57,7 @@ function OrderCard({ order, onChanged }) {
         <span className="text-3xl font-bold">{order.table_label}</span>
         <span className={`rounded-full px-3 py-1 text-base font-bold ${status.badge}`}>{status.label}</span>
       </div>
-      <p className="mb-2 text-sm text-slate-500">Sent {timeAgo(order.created_at)}</p>
+      <p className="mb-2 text-sm text-slate-500">Sent {timeAgo(order.placed_at)}</p>
       <ul className="text-lg">
         {order.items.map((item) => (
           <li key={item.id}>

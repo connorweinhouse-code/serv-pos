@@ -7,22 +7,34 @@ import { useOrder } from "../OrderContext.jsx";
 import { formatPrice, lineTotalCents, orderTotalCents } from "../utils.js";
 
 export default function ReviewScreen() {
-  const { serverName, draft, changeQuantity, removeLine, clearDraft } = useOrder();
+  const { serverName, draft, changeQuantity, removeLine, clearDraft, queueOrder, outbox } = useOrder();
   const navigate = useNavigate();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
-  const [sentTable, setSentTable] = useState(null);
+  const [sent, setSent] = useState(null); // { id, table, queued } once the order is sent or saved
   const sendingRef = useRef(false); // blocks a fast double-tap before the button re-renders as disabled
 
-  if (sentTable) {
+  if (sent) {
+    // A saved order flips to "sent" here as soon as the outbox delivers it.
+    const stillWaiting = sent.queued && outbox.some((entry) => entry.order.id === sent.id);
     return (
-      <Layout title="Order sent">
-        <div className="mb-6 rounded-2xl bg-emerald-600 p-8 text-center text-white shadow">
-          <p className="text-6xl" aria-hidden>
-            ✓
-          </p>
-          <p className="mt-2 text-2xl font-bold">{sentTable} sent to the kitchen</p>
-        </div>
+      <Layout title={stillWaiting ? "Order saved" : "Order sent"}>
+        {stillWaiting ? (
+          <div className="mb-6 rounded-2xl bg-amber-400 p-8 text-center text-slate-950 shadow">
+            <p className="text-6xl" aria-hidden>
+              ⏳
+            </p>
+            <p className="mt-2 text-2xl font-bold">{sent.table} saved on this phone</p>
+            <p className="mt-1 text-lg">No connection right now. It will be sent automatically when you're back online.</p>
+          </div>
+        ) : (
+          <div className="mb-6 rounded-2xl bg-emerald-600 p-8 text-center text-white shadow">
+            <p className="text-6xl" aria-hidden>
+              ✓
+            </p>
+            <p className="mt-2 text-2xl font-bold">{sent.table} sent to the kitchen</p>
+          </div>
+        )}
         <div className="grid gap-3">
           <Link to="/server/tables" className={primaryClass}>
             Start next order
@@ -45,24 +57,34 @@ export default function ReviewScreen() {
     sendingRef.current = true;
     setSending(true);
     setError(null);
+    const placedAt = Date.now(); // when Send was tapped; kept if the order has to wait offline
+    // draft.id was created when the order started, so a retry after a failure
+    // sends the same id and the back end won't make a duplicate.
+    const order = {
+      id: draft.id,
+      table_id: draft.table.id,
+      server_name: serverName,
+      items: lines.map((line) => ({
+        menu_item_id: line.menuItemId,
+        quantity: line.quantity,
+        special_instructions: line.notes || null,
+        modifier_option_ids: line.modifiers.map((m) => m.id),
+      })),
+    };
     try {
-      // draft.id was created when the order started, so a retry after a failure
-      // sends the same id and the back end won't make a duplicate.
-      await createOrder({
-        id: draft.id,
-        table_id: draft.table.id,
-        server_name: serverName,
-        items: lines.map((line) => ({
-          menu_item_id: line.menuItemId,
-          quantity: line.quantity,
-          special_instructions: line.notes || null,
-          modifier_option_ids: line.modifiers.map((m) => m.id),
-        })),
-      });
-      setSentTable(draft.table.label);
+      await createOrder(order);
+      setSent({ id: order.id, table: draft.table.label, queued: false });
       clearDraft();
     } catch (e) {
-      setError(e.message);
+      if (e.retryable) {
+        // No connection (or the server had a problem): keep it in the outbox,
+        // which sends it automatically once the connection is back.
+        queueOrder(order, draft.table.label, placedAt);
+        setSent({ id: order.id, table: draft.table.label, queued: true });
+        clearDraft();
+      } else {
+        setError(e.message); // the server said no (e.g. an item is unavailable): let the server fix it
+      }
     } finally {
       sendingRef.current = false;
       setSending(false);

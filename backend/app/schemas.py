@@ -28,11 +28,15 @@ class OrderItemCreate(BaseModel):
 
 
 class OrderCreate(BaseModel):
-    # No created_at, updated_at or status here: the server sets those.
+    # No times or status here: the server sets those.
     id: UUID
     table_id: int
     server_name: NonEmptyStr
     items: list[OrderItemCreate] = Field(min_length=1)
+    # How long ago (by the phone's own stopwatch) the server tapped Send, for an
+    # order that waited offline. A duration, not a clock time, so a phone with
+    # the wrong time set can't skew it. The server caps it (see MAX_PLACED_AGE_MS in main.py).
+    placed_ms_ago: int = Field(default=0, ge=0)
 
 
 class StatusUpdate(BaseModel):
@@ -89,4 +93,5 @@ class OrderRead(BaseModel):
     status: OrderStatus
     created_at: UtcDatetime
     updated_at: UtcDatetime
+    placed_at: UtcDatetime
     items: list[OrderItemRead]

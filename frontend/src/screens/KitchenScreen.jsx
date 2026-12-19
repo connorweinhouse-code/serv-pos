@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { updateOrderStatus } from "../api.js";
+import { changeOrderStatus } from "../api.js";
 import CompletedDrawer from "../components/CompletedDrawer.jsx";
+import ConnectionBanner from "../components/ConnectionBanner.jsx";
 import SwitchRoleLink from "../components/SwitchRoleLink.jsx";
 import { useLiveOrders } from "../useLiveOrders.js";
 import { formatElapsed } from "../utils.js";
@@ -10,12 +11,20 @@ import { formatElapsed } from "../utils.js";
 const HIGHLIGHT_MS = 5000;
 const WARN_MINUTES = 10;
 const LATE_MINUTES = 15;
+// An order that reached the kitchen this long after it was placed (it waited
+// offline on the server's phone) gets a "sent late" tag.
+const SENT_LATE_MS = 60 * 1000;
 
 const STATUS = {
   new: { label: "New", chip: "bg-sky-500/20 text-sky-200" },
   in_progress: { label: "Cooking", chip: "bg-amber-500/20 text-amber-200" },
   ready: { label: "Ready", chip: "bg-emerald-500 text-slate-950" },
 };
+
+// Status names for messages, including the ones that take a ticket off the screen.
+function statusName(status) {
+  return STATUS[status]?.label ?? { served: "Served", cancelled: "Cancelled" }[status] ?? status;
+}
 
 // The one button each status gets, and the status it moves the order to.
 const NEXT_STEP = {
@@ -27,9 +36,12 @@ export default function KitchenScreen() {
   const [highlighted, setHighlighted] = useState(() => new Set());
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [changeCount, setChangeCount] = useState(0); // tells the drawer to reload
+  // order id -> { message, updatedAt }. Kept here, not in the ticket, because a
+  // ticket that moves between sections is rebuilt and would lose its message.
+  const [ticketErrors, setTicketErrors] = useState({});
   const now = useNow(1000);
 
-  const { orders, connected, applyOrder } = useLiveOrders({
+  const { orders, status, applyOrder } = useLiveOrders({
     onMessage: ({ type, order }) => {
       setChangeCount((n) => n + 1);
       if (type !== "order_created") return;
@@ -59,6 +71,8 @@ export default function KitchenScreen() {
             now={now}
             highlighted={highlighted.has(order.id)}
             onChanged={applyOrder}
+            error={ticketErrors[order.id]}
+            setError={(error) => setTicketErrors((all) => ({ ...all, [order.id]: error }))}
           />
         ))}
       </div>
@@ -67,37 +81,32 @@ export default function KitchenScreen() {
 
   return (
     <div className="min-h-dvh bg-slate-950 text-white">
-      <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-950/95 px-6 py-4">
-        <div className="flex items-baseline gap-3">
-          <h1 className="text-3xl font-black">Kitchen</h1>
-          <SwitchRoleLink className="text-slate-400" />
-        </div>
-        <div className="flex items-center gap-6 text-xl">
-          <span>
-            <strong>{count("new")}</strong> new
-          </span>
-          <span>
-            <strong>{count("in_progress")}</strong> cooking
-          </span>
-          <span>
-            <strong>{count("ready")}</strong> ready
-          </span>
-          <span
-            className={`flex items-center gap-2 rounded-full px-3 py-1 text-base font-semibold ${
-              connected ? "bg-emerald-500/20 text-emerald-300" : "bg-red-500/20 text-red-300"
-            }`}
-          >
-            <span className={`size-3 rounded-full ${connected ? "bg-emerald-400" : "animate-pulse bg-red-400"}`} />
-            {connected ? "Live" : "Reconnecting…"}
-          </span>
-          <button
-            onClick={() => setDrawerOpen(true)}
-            className="min-h-12 rounded-xl bg-slate-800 px-4 text-lg font-bold active:bg-slate-700"
-          >
-            Recently completed
-          </button>
-        </div>
-      </header>
+      <div className="sticky top-0 z-10">
+        <ConnectionBanner status={status} />
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-950/95 px-6 py-4">
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-3xl font-black">Kitchen</h1>
+            <SwitchRoleLink className="text-slate-400" />
+          </div>
+          <div className="flex items-center gap-6 text-xl">
+            <span>
+              <strong>{count("new")}</strong> new
+            </span>
+            <span>
+              <strong>{count("in_progress")}</strong> cooking
+            </span>
+            <span>
+              <strong>{count("ready")}</strong> ready
+            </span>
+            <button
+              onClick={() => setDrawerOpen(true)}
+              className="min-h-12 rounded-xl bg-slate-800 px-4 text-lg font-bold active:bg-slate-700"
+            >
+              Recently completed
+            </button>
+          </div>
+        </header>
+      </div>
 
       <main className="p-6">
         {orders === null && <p className="py-24 text-center text-2xl text-slate-400">Connecting…</p>}
@@ -144,16 +153,16 @@ function useNow(intervalMs) {
   return now;
 }
 
-function Ticket({ order, now, highlighted, onChanged }) {
+// `error` ({ message, updatedAt }) is only shown while the ticket is still the
+// version it was about, so it disappears as soon as the order changes again.
+function Ticket({ order, now, highlighted, onChanged, error, setError }) {
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState(null);
   const status = STATUS[order.status];
   const step = NEXT_STEP[order.status];
 
-  // Clear an old error once the ticket moves on.
-  useEffect(() => setError(null), [order.status]);
-
-  const minutes = (now - Date.parse(order.created_at)) / 60000;
+  // Timed from when the server tapped Send, even if the order waited offline.
+  const minutes = (now - Date.parse(order.placed_at)) / 60000;
+  const lateMs = Date.parse(order.created_at) - Date.parse(order.placed_at);
   const timerStyle =
     minutes >= LATE_MINUTES
       ? "bg-red-600 text-white"
@@ -165,9 +174,18 @@ function Ticket({ order, now, highlighted, onChanged }) {
     setSending(true);
     setError(null);
     try {
-      onChanged(await updateOrderStatus(order.id, step.to));
+      onChanged(await changeOrderStatus(order.id, step.to));
     } catch (e) {
-      setError(e.message);
+      if (e.order) {
+        // Someone else changed it first: show the ticket's real status.
+        onChanged(e.order);
+        setError({
+          message: `Already changed on another screen: now ${statusName(e.order.status)}.`,
+          updatedAt: e.order.updated_at,
+        });
+      } else {
+        setError({ message: e.message, updatedAt: order.updated_at });
+      }
     } finally {
       setSending(false);
     }
@@ -183,10 +201,15 @@ function Ticket({ order, now, highlighted, onChanged }) {
         <div className="min-w-0">
           <p className="text-4xl font-black">{order.table_label}</p>
           <p className="truncate text-lg text-slate-300">{order.server_name}</p>
+          {lateMs >= SENT_LATE_MS && (
+            <p className="mt-1 inline-block rounded bg-violet-500/25 px-2 py-0.5 text-sm font-bold text-violet-200">
+              Sent late · arrived {Math.round(lateMs / 60000)} min after placing
+            </p>
+          )}
         </div>
         <div className="flex flex-col items-end gap-2">
           <span className={`rounded-lg px-3 py-1 text-2xl font-bold tabular-nums ${timerStyle}`}>
-            {formatElapsed(order.created_at, now)}
+            {formatElapsed(order.placed_at, now)}
           </span>
           <span className={`rounded-full px-3 py-0.5 text-sm font-bold ${status.chip}`}>{status.label}</span>
         </div>
@@ -214,9 +237,9 @@ function Ticket({ order, now, highlighted, onChanged }) {
       </ul>
 
       <footer className="p-4 pt-0">
-        {error && (
+        {error && error.updatedAt === order.updated_at && (
           <p role="alert" className="mb-2 rounded-lg bg-red-900/60 p-2 font-semibold text-red-100">
-            {error}
+            {error.message}
           </p>
         )}
         {step ? (

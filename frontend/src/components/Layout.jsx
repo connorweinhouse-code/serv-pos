@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "react-router";
+import ServerStatusBar from "./ServerStatusBar.jsx";
 
 // The frame around every screen: dark header on top, page content, optional bar pinned to the bottom.
 // `back` can be a path ("/server/tables") or a function to run.
@@ -31,6 +32,7 @@ export default function Layout({ title, subtitle, back, action, footer, children
           </div>
           {action}
         </div>
+        <ServerStatusBar />
       </header>
 
       <main className={`mx-auto w-full max-w-xl flex-1 p-4 ${footer ? "pb-36" : ""}`}>{children}</main>

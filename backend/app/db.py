@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from sqlalchemy import event
+from sqlalchemy import event, inspect, text
 from sqlmodel import Session, SQLModel, create_engine
 
 # Local default: a SQLite file next to the backend folder. Production sets DATABASE_URL.
@@ -40,6 +40,18 @@ def init_db() -> None:
     from app import models  # noqa: F401
 
     SQLModel.metadata.create_all(engine)
+    _upgrade_existing_tables()
+
+
+def _upgrade_existing_tables() -> None:
+    # create_all makes missing tables but never changes existing ones, so columns
+    # added later are added here for databases created before them.
+    columns = {c["name"] for c in inspect(engine).get_columns("orders")}
+    if "placed_at" not in columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE orders ADD COLUMN placed_at TIMESTAMP"))
+            conn.execute(text("UPDATE orders SET placed_at = created_at"))
+            conn.execute(text("CREATE INDEX ix_orders_placed_at ON orders (placed_at)"))
 
 
 def get_session():

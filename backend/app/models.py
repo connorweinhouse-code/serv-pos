@@ -81,8 +81,11 @@ class Order(SQLModel, table=True):
     server_name: str
     status: OrderStatus = Field(default=OrderStatus.new, index=True)
     # Always set by the server, never taken from the request.
-    created_at: datetime = Field(default_factory=utcnow, index=True)
+    created_at: datetime = Field(default_factory=utcnow, index=True)  # when the order reached the server
     updated_at: datetime = Field(default_factory=utcnow)
+    # When the server tapped Send. Same as created_at, except for an order that was
+    # queued offline: the server backdates it by how long the phone says it waited.
+    placed_at: datetime = Field(default_factory=utcnow, index=True)
 
     table: DiningTable | None = Relationship()
     items: list["OrderItem"] = Relationship(

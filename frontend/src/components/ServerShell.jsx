@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Outlet, useNavigate } from "react-router";
 import { useOrder } from "../OrderContext.jsx";
 import { useLiveOrders } from "../useLiveOrders.js";
@@ -7,7 +7,7 @@ import { useLiveOrders } from "../useLiveOrders.js";
 // the server moves between screens, shares the live orders with those screens,
 // and pops up a banner (and vibrates) when one of this server's orders is ready.
 export default function ServerShell() {
-  const { serverName } = useOrder();
+  const { serverName, outbox, flushOutbox } = useOrder();
   const navigate = useNavigate();
   const [alertIds, setAlertIds] = useState([]);
   // Goes up by one on every live change, so screens like History know to reload.
@@ -22,6 +22,16 @@ export default function ServerShell() {
       }
     },
   });
+
+  // Send waiting orders as soon as the connection is live, then keep retrying
+  // every 15 seconds while any are left (in case the server has a hiccup).
+  const waitingCount = outbox.filter((entry) => !entry.error).length;
+  useEffect(() => {
+    if (live.status !== "live" || waitingCount === 0) return;
+    flushOutbox();
+    const timer = setInterval(flushOutbox, 15000);
+    return () => clearInterval(timer);
+  }, [live.status, waitingCount, flushOutbox]);
 
   // Only show alerts for orders that are still waiting to be served.
   const alerts = alertIds

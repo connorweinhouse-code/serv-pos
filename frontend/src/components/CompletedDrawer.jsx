@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getRecentlyCompleted, updateOrderStatus } from "../api.js";
+import { changeOrderStatus, getRecentlyCompleted } from "../api.js";
 import { timeAgo } from "../utils.js";
 
 // Kitchen side panel: the last 10 ready/served orders, each with a "Recall"
@@ -33,9 +33,20 @@ export default function CompletedDrawer({ open, onClose, changeCount, onRecalled
     setRecallingId(order.id);
     setError(null);
     try {
-      onRecalled(await updateOrderStatus(order.id, "in_progress"));
+      onRecalled(await changeOrderStatus(order.id, "in_progress"));
     } catch (e) {
-      setError(e.message);
+      if (e.order) {
+        // Someone else changed it first: show its real status here and on the board.
+        onRecalled(e.order);
+        setOrders((list) =>
+          list
+            .map((o) => (o.id === e.order.id ? e.order : o))
+            .filter((o) => o.status === "ready" || o.status === "served")
+        );
+        setError(`${order.table_label} was already changed on another screen.`);
+      } else {
+        setError(e.message);
+      }
     } finally {
       setRecallingId(null);
     }

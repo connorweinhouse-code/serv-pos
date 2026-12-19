@@ -84,7 +84,7 @@ export default function HistoryScreen() {
                     <span className="text-2xl font-bold">{order.table_label}</span>
                     <span className={`rounded-full px-3 py-1 text-sm font-bold ${status.badge}`}>{status.label}</span>
                   </div>
-                  <p className="mb-2 text-sm text-slate-500">Sent at {formatClock(order.created_at)}</p>
+                  <p className="mb-2 text-sm text-slate-500">Sent at {formatClock(order.placed_at)}</p>
                   <ul className={`text-base ${order.status === "cancelled" ? "line-through" : ""}`}>
                     {order.items.map((item) => (
                       <li key={item.id}>
