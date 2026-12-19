@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import {
   addServer,
   addTable,
@@ -12,21 +13,17 @@ import {
 import ConnectionBanner from "../components/ConnectionBanner.jsx";
 import Layout from "../components/Layout.jsx";
 import SwitchRoleLink from "../components/SwitchRoleLink.jsx";
+import MenuEditor from "../components/MenuEditor.jsx";
+import { RowError, inputClass, removeButton, saveButton, sectionTitle, useAction } from "../components/managerUi.jsx";
 import { ErrorMessage, Loading, StepButton, cardClass } from "../components/ui.jsx";
 import { setServers, setTables, useServers, useTables } from "../listStore.js";
 import { useLiveOrders } from "../useLiveOrders.js";
 
-// The manager's view at /manager: edit the server names (which the server app's
-// "Who's working?" screen offers) and the tables with their seat counts.
+// The manager's view at /manager, in two tabs: "Staff & tables" (server names,
+// which the server app's "Who's working?" screen offers, and tables with their
+// seat counts) and "Menu" (components/MenuEditor.jsx).
 // Every change is broadcast, so open phones and screens update right away.
 // No login: this is a demo.
-
-const inputClass =
-  "min-h-12 min-w-0 rounded-xl border border-line bg-card px-3 text-lg focus:border-accent disabled:opacity-60";
-const smallButton = "min-h-12 shrink-0 rounded-xl px-4 font-bold disabled:opacity-40";
-const saveButton = `${smallButton} bg-accent-strong text-white active:bg-accent`;
-const removeButton = `${smallButton} text-soldout active:bg-soldout-soft`;
-const sectionTitle = "mb-3 font-display text-3xl font-black uppercase";
 
 // Download the list again after a change, so this screen is right even if the
 // live connection is down (normally the broadcast has already updated it).
@@ -35,34 +32,6 @@ async function reloadTables() {
 }
 async function reloadServers() {
   setServers(await getServers({ fresh: true }));
-}
-
-// Runs one change at a time per row and keeps its error message.
-function useAction() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  async function run(action) {
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-      return true;
-    } catch (e) {
-      setError(e.message);
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { busy, error, run };
-}
-
-function RowError({ message }) {
-  return message ? (
-    <p role="alert" className="mt-2 font-bold text-soldout">
-      {message}
-    </p>
-  ) : null;
 }
 
 function SeatStepper({ seats, onChange, disabled }) {
@@ -261,6 +230,8 @@ export default function ManagerScreen() {
   // The live connection delivers other devices' changes, and the active orders
   // tell us which tables can't be removed right now.
   const { orders, status } = useLiveOrders();
+  const [params, setParams] = useSearchParams(); // ?tab=menu, so a refresh stays on the tab
+  const tab = params.get("tab") === "menu" ? "menu" : "staff";
 
   const activeByTable = new Map();
   for (const order of orders ?? []) activeByTable.set(order.table_id, (activeByTable.get(order.table_id) ?? 0) + 1);
@@ -271,34 +242,57 @@ export default function ManagerScreen() {
       action={<SwitchRoleLink className="text-muted" />}
       banner={<ConnectionBanner status={status} />}
     >
-      <section>
-        <h2 className={sectionTitle}>Servers</h2>
-        {servers.loading && <Loading />}
-        {servers.error && <ErrorMessage error={servers.error} onRetry={servers.retry} />}
-        <ul className="grid gap-2">
-          {servers.data?.map((server) => (
-            // The key includes the name, so a rename from another device resets this row.
-            <ServerRow key={`${server.id}:${server.name}`} server={server} />
-          ))}
-        </ul>
-        <AddServerForm />
-      </section>
+      <nav className="mb-6 flex gap-1 rounded-2xl border border-line bg-card p-1">
+        {[
+          ["staff", "Staff & tables"],
+          ["menu", "Menu"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => setParams(key === "staff" ? {} : { tab: key }, { replace: true })}
+            className={`flex min-h-12 flex-1 items-center justify-center rounded-xl text-lg font-bold ${
+              tab === key ? "bg-ink text-paper" : "text-ink-soft active:bg-paper"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
 
-      <section className="mt-10">
-        <h2 className={sectionTitle}>Tables</h2>
-        {tables.loading && <Loading />}
-        {tables.error && <ErrorMessage error={tables.error} onRetry={tables.retry} />}
-        <ul className="grid gap-2">
-          {tables.data?.map((table) => (
-            <TableRow
-              key={`${table.id}:${table.label}:${table.seats}`}
-              table={table}
-              activeCount={activeByTable.get(table.id) ?? 0}
-            />
-          ))}
-        </ul>
-        <AddTableForm />
-      </section>
+      {tab === "menu" ? (
+        <MenuEditor />
+      ) : (
+        <>
+          <section>
+            <h2 className={sectionTitle}>Servers</h2>
+            {servers.loading && <Loading />}
+            {servers.error && <ErrorMessage error={servers.error} onRetry={servers.retry} />}
+            <ul className="grid gap-2">
+              {servers.data?.map((server) => (
+                // The key includes the name, so a rename from another device resets this row.
+                <ServerRow key={`${server.id}:${server.name}`} server={server} />
+              ))}
+            </ul>
+            <AddServerForm />
+          </section>
+
+          <section className="mt-10">
+            <h2 className={sectionTitle}>Tables</h2>
+            {tables.loading && <Loading />}
+            {tables.error && <ErrorMessage error={tables.error} onRetry={tables.retry} />}
+            <ul className="grid gap-2">
+              {tables.data?.map((table) => (
+                <TableRow
+                  key={`${table.id}:${table.label}:${table.seats}`}
+                  table={table}
+                  activeCount={activeByTable.get(table.id) ?? 0}
+                />
+              ))}
+            </ul>
+            <AddTableForm />
+          </section>
+        </>
+      )}
     </Layout>
   );
 }

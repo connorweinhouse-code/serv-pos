@@ -3,7 +3,7 @@
 from sqlmodel import Session, select
 
 from app.db import engine, init_db
-from app.models import DiningTable, MenuItem, ModifierOption
+from app.models import Category, DiningTable, MenuItem, ModifierOption
 
 TABLE_SEATS = [2, 2, 4, 4, 4, 4, 6, 6, 2, 4, 8, 4]  # T1..T12
 SERVER_NAMES = ["Ana", "Ben", "Cara", "Dev"]  # added by init_db when the servers table is created
@@ -50,11 +50,13 @@ def seed(session: Session) -> bool:
     for number, seats in enumerate(TABLE_SEATS, start=1):
         session.add(DiningTable(label=f"T{number}", seats=seats))
 
-    for category, items in MENU.items():
+    for position, (category_name, items) in enumerate(MENU.items()):
+        category = Category(name=category_name, position=position)
         for name, price_cents, modifiers in items:
-            item = MenuItem(name=name, category=category, price_cents=price_cents)
+            item = MenuItem(name=name, price_cents=price_cents)
             item.modifiers = [ModifierOption(name=m, price_cents=p) for m, p in modifiers]
-            session.add(item)
+            category.items.append(item)
+        session.add(category)
 
     session.commit()
     return True

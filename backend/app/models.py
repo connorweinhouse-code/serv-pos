@@ -51,15 +51,37 @@ class Server(SQLModel, table=True):
     name: str = Field(unique=True)
 
 
+class Category(SQLModel, table=True):
+    __tablename__ = "categories"
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    position: int = 0  # menu order: lowest first (the manager's up/down buttons swap these)
+    archived: bool = False
+
+    items: list["MenuItem"] = Relationship(
+        back_populates="category",
+        sa_relationship_kwargs={"order_by": "MenuItem.id"},
+    )
+
+
+# Archiving (categories, items, modifiers): the row stays in the database and only
+# disappears from the server app's menu. Past orders point at these rows, so
+# deleting them would break order history; archived rows can also be restored.
+
+
 class MenuItem(SQLModel, table=True):
     __tablename__ = "menu_items"
 
     id: int | None = Field(default=None, primary_key=True)
     name: str
-    category: str = Field(index=True)
+    category_id: int = Field(foreign_key="categories.id", index=True)
     price_cents: int
-    available: bool = True
+    description: str | None = None
+    available: bool = True  # the kitchen's "86" switch (sold out for now)
+    archived: bool = False  # taken off the menu by the manager
 
+    category: Category | None = Relationship(back_populates="items")
     modifiers: list["ModifierOption"] = Relationship(
         back_populates="menu_item",
         sa_relationship_kwargs={"order_by": "ModifierOption.id"},
@@ -73,15 +95,22 @@ class ModifierOption(SQLModel, table=True):
     menu_item_id: int = Field(foreign_key="menu_items.id", index=True)
     name: str
     price_cents: int = 0
+    archived: bool = False
 
     menu_item: MenuItem | None = Relationship(back_populates="modifiers")
 
 
 class OrderItemModifier(SQLModel, table=True):
+    """A modifier chosen for one order item, with its price when the order was placed."""
+
     __tablename__ = "order_item_modifiers"
 
     order_item_id: int = Field(foreign_key="order_items.id", primary_key=True)
     modifier_option_id: int = Field(foreign_key="modifier_options.id", primary_key=True)
+    price_cents: int
+
+    order_item: "OrderItem" = Relationship(back_populates="modifier_links")
+    modifier: ModifierOption = Relationship()
 
 
 class Order(SQLModel, table=True):
@@ -117,12 +146,15 @@ class OrderItem(SQLModel, table=True):
     # Which guest at the table it's for (1, 2, ...). None means shared (e.g. an
     # appetizer), and is also what orders from before seats existed have.
     seat: int | None = None
+    # The item's price when the order was placed, so later menu price changes
+    # never alter past orders. (Chosen modifiers keep theirs in modifier_links.)
+    unit_price_cents: int
 
     order: Order | None = Relationship(back_populates="items")
     menu_item: MenuItem | None = Relationship()
-    modifiers: list[ModifierOption] = Relationship(
-        link_model=OrderItemModifier,
-        sa_relationship_kwargs={"order_by": "ModifierOption.id"},
+    modifier_links: list[OrderItemModifier] = Relationship(
+        back_populates="order_item",
+        sa_relationship_kwargs={"order_by": "OrderItemModifier.modifier_option_id"},
     )
 
 

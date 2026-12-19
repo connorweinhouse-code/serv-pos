@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import Layout from "../components/Layout.jsx";
 import { ErrorMessage, Loading, cardClass, chipClass, primaryClass } from "../components/ui.jsx";
 import { useOrder } from "../OrderContext.jsx";
-import { useMenu } from "../menuStore.js";
+import { useMenu, withCurrentPrices } from "../menuStore.js";
 import { countItems, formatPrice, orderTotalCents } from "../utils.js";
 
 export default function MenuScreen() {
@@ -28,7 +28,7 @@ export default function MenuScreen() {
   const footer =
     itemCount > 0 ? (
       <Link to="/server/order" className={primaryClass}>
-        Review order · {itemCount} item{itemCount === 1 ? "" : "s"} · {formatPrice(orderTotalCents(draft.lines))}
+        Review order · {itemCount} item{itemCount === 1 ? "" : "s"} · {formatPrice(orderTotalCents(withCurrentPrices(draft.lines, menu)))}
       </Link>
     ) : null;
 
@@ -41,7 +41,7 @@ export default function MenuScreen() {
           <div className="sticky top-[var(--header-h,4rem)] z-10 -mx-4 -mt-4 mb-3 flex gap-2 overflow-x-auto border-b border-line bg-paper px-4 py-3">
             {menu.map((group) => (
               <button
-                key={group.category}
+                key={group.id ?? group.category}
                 onClick={() => setParams({ category: group.category }, { replace: true })}
                 className={chipClass(group === current)}
               >
@@ -62,6 +62,7 @@ export default function MenuScreen() {
                     <span className={`block text-lg font-bold ${item.available ? "" : "text-ink-soft line-through"}`}>
                       {item.name}
                     </span>
+                    {item.description && <span className="block text-sm text-ink-soft">{item.description}</span>}
                     {!item.available && (
                       <span className="mt-1 inline-block rounded-full bg-soldout px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-white">
                         Sold out

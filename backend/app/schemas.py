@@ -1,7 +1,7 @@
 """Shapes of the JSON the API accepts and returns (separate from the database tables)."""
 
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
@@ -61,9 +61,51 @@ class StatusUpdate(BaseModel):
     status: OrderStatus
 
 
+# Menu editing (manager). Names and prices are checked in main.py, which gives
+# plain-language errors ("Item name is required") instead of pydantic's wording.
+# Every field of an *Update is optional: only the fields sent are changed.
+
+
+class CategoryCreate(BaseModel):
+    name: str
+
+
+class CategoryUpdate(BaseModel):
+    name: str | None = None
+    archived: bool | None = None
+
+
+class CategoryMove(BaseModel):
+    direction: Literal["up", "down"]
+
+
+class MenuItemCreate(BaseModel):
+    category_id: int
+    name: str
+    price_cents: int
+    description: str | None = None
+
+
 class MenuItemUpdate(BaseModel):
-    # "86" an item (sold out) with false; bring it back with true.
-    available: bool
+    # The kitchen's "86" switch: false = sold out, true = back.
+    available: bool | None = None
+    # The manager's edits.
+    name: str | None = None
+    category_id: int | None = None
+    price_cents: int | None = None
+    description: str | None = None
+    archived: bool | None = None
+
+
+class ModifierCreate(BaseModel):
+    name: str
+    price_cents: int = 0
+
+
+class ModifierUpdate(BaseModel):
+    name: str | None = None
+    price_cents: int | None = None
+    archived: bool | None = None
 
 
 # ---- Responses ----
@@ -89,6 +131,7 @@ class ModifierRead(BaseModel):
     id: int
     name: str
     price_cents: int
+    archived: bool = False
 
 
 class MenuItemRead(BaseModel):
@@ -96,14 +139,25 @@ class MenuItemRead(BaseModel):
 
     id: int
     name: str
+    category_id: int
     price_cents: int
+    description: str | None
     available: bool
+    archived: bool
     modifiers: list[ModifierRead]
 
 
 class MenuCategory(BaseModel):
-    category: str
+    id: int
+    category: str  # the category's name (kept as "category" so older app versions still read it)
+    archived: bool
     items: list[MenuItemRead]
+
+
+class OrderModifierRead(BaseModel):
+    id: int
+    name: str
+    price_cents: int  # what it cost when the order was placed
 
 
 class OrderItemRead(BaseModel):
@@ -113,7 +167,8 @@ class OrderItemRead(BaseModel):
     quantity: int
     special_instructions: str | None
     seat: int | None
-    modifiers: list[ModifierRead]
+    unit_price_cents: int  # the item's price when the order was placed
+    modifiers: list[OrderModifierRead]
 
 
 class OrderRead(BaseModel):

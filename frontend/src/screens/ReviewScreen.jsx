@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router";
 import { createOrder } from "../api.js";
 import Layout, { HeaderLink } from "../components/Layout.jsx";
 import { PrimaryButton, StepButton, alertClass, cardClass, primaryClass, secondaryClass } from "../components/ui.jsx";
-import { useMenu } from "../menuStore.js";
+import { lineProblem, useMenu, withCurrentPrices } from "../menuStore.js";
 import { useOrder } from "../OrderContext.jsx";
 import { formatPrice, lineTotalCents, orderTotalCents } from "../utils.js";
 import { groupBySeat, seatLabel } from "../seats.js";
@@ -56,13 +56,12 @@ export default function ReviewScreen() {
 
   if (!draft) return <Navigate to="/server/tables" replace />;
 
-  const lines = draft.lines;
+  // Today's prices (the manager may have changed one since a line was added).
+  const lines = withCurrentPrices(draft.lines, menu);
   const total = orderTotalCents(lines);
-  // Items the kitchen has marked sold out since they were added to this order.
-  const soldOutIds = new Set(
-    menu?.flatMap((group) => group.items).filter((item) => !item.available).map((item) => item.id) ?? []
-  );
-  const soldOutCount = lines.filter((line) => soldOutIds.has(line.menuItemId)).length;
+  // Lines that can't be sent any more: 86'd by the kitchen, or archived by the manager.
+  const problems = new Map(lines.map((line) => [line.key, lineProblem(line, menu)]));
+  const problemCount = [...problems.values()].filter(Boolean).length;
 
   async function send() {
     if (sendingRef.current) return;
@@ -113,9 +112,9 @@ export default function ReviewScreen() {
 
   const footer = (
     <>
-      {soldOutCount > 0 ? (
+      {problemCount > 0 ? (
         <p role="alert" className={`mb-2 ${alertClass}`}>
-          Remove the sold-out item{soldOutCount === 1 ? "" : "s"} to send this order.
+          Remove the flagged item{problemCount === 1 ? "" : "s"} to send this order.
         </p>
       ) : (
         error && (
@@ -124,7 +123,7 @@ export default function ReviewScreen() {
           </p>
         )
       )}
-      <PrimaryButton onClick={send} disabled={sending || lines.length === 0 || soldOutCount > 0}>
+      <PrimaryButton onClick={send} disabled={sending || lines.length === 0 || problemCount > 0}>
         {sending ? "Sending…" : error ? `Try again · ${formatPrice(total)}` : `Send to kitchen · ${formatPrice(total)}`}
       </PrimaryButton>
     </>
@@ -162,14 +161,14 @@ export default function ReviewScreen() {
                   <li
                     key={line.key}
                     className={`p-4 ${
-                      soldOutIds.has(line.menuItemId)
+                      problems.get(line.key)
                         ? "rounded-2xl border border-soldout bg-soldout-soft ring-2 ring-soldout"
                         : cardClass
                     }`}
                   >
-                    {soldOutIds.has(line.menuItemId) && (
+                    {problems.get(line.key) && (
                       <p className="mb-2 inline-block rounded-full bg-soldout px-3 py-0.5 text-sm font-bold uppercase tracking-wide text-white">
-                        Sold out: remove this item
+                        {problems.get(line.key)}: remove this item
                       </p>
                     )}
                     <div className="flex justify-between gap-3">

@@ -26,12 +26,14 @@ from app.models import (
     ACTIVE_STATUSES,
     COMPLETED_STATUSES,
     ALLOWED_TRANSITIONS,
+    Category,
     DiningTable,
     MenuItem,
     ModifierOption,
     Order,
     OrderEvent,
     OrderItem,
+    OrderItemModifier,
     OrderStatus,
     Server,
     utcnow,
@@ -39,12 +41,19 @@ from app.models import (
 from app.realtime import manager
 from app.seed import seed
 from app.schemas import (
+    CategoryCreate,
+    CategoryMove,
+    CategoryUpdate,
     MenuCategory,
+    MenuItemCreate,
     MenuItemRead,
     MenuItemUpdate,
+    ModifierCreate,
     ModifierRead,
+    ModifierUpdate,
     OrderCreate,
     OrderItemRead,
+    OrderModifierRead,
     OrderRead,
     ServerRead,
     ServerWrite,
@@ -76,7 +85,7 @@ SessionDep = Annotated[Session, Depends(get_session)]
 ORDER_LOAD_OPTIONS = (
     selectinload(Order.table),
     selectinload(Order.items).selectinload(OrderItem.menu_item),
-    selectinload(Order.items).selectinload(OrderItem.modifiers),
+    selectinload(Order.items).selectinload(OrderItem.modifier_links).selectinload(OrderItemModifier.modifier),
 )
 
 
@@ -103,7 +112,12 @@ def to_order_read(order: Order) -> OrderRead:
                 quantity=item.quantity,
                 special_instructions=item.special_instructions,
                 seat=item.seat,
-                modifiers=[ModifierRead.model_validate(m) for m in item.modifiers],
+                unit_price_cents=item.unit_price_cents,
+                # Prices as they were when the order was placed, not today's menu prices.
+                modifiers=[
+                    OrderModifierRead(id=link.modifier.id, name=link.modifier.name, price_cents=link.price_cents)
+                    for link in item.modifier_links
+                ],
             )
             for item in order.items
         ],
@@ -274,34 +288,271 @@ def remove_server(server_id: int, background_tasks: BackgroundTasks, session: Se
     return Response(status_code=204)
 
 
+# ---- Menu ----
+# The server app gets only what can be ordered (no archived categories, items or
+# modifiers). The manager asks with include_archived=true to see and restore them.
+# Archived rows are never deleted: past orders point at them.
+
+MAX_PRICE_CENTS = 1_000_000  # $10,000: a typo guard
+MAX_NAME_LENGTH = 60
+
+
+def build_menu(session: Session, include_archived: bool = False) -> list[MenuCategory]:
+    statement = (
+        select(Category)
+        .options(selectinload(Category.items).selectinload(MenuItem.modifiers))
+        .order_by(Category.position, Category.id)
+    )
+    menu = []
+    for category in session.exec(statement).all():
+        if category.archived and not include_archived:
+            continue
+        items = []
+        for item in category.items:
+            if item.archived and not include_archived:
+                continue
+            read = MenuItemRead.model_validate(item)
+            if not include_archived:
+                read.modifiers = [m for m in read.modifiers if not m.archived]
+            items.append(read)
+        if items or include_archived:  # an empty category would be an empty tab on the phone
+            menu.append(MenuCategory(id=category.id, category=category.name, archived=category.archived, items=items))
+    return menu
+
+
+def announce_menu(session: Session, background_tasks: BackgroundTasks) -> None:
+    """Send every device the new menu after a manager edit (the whole menu: it's small)."""
+    menu = [c.model_dump(mode="json") for c in build_menu(session)]
+    background_tasks.add_task(manager.broadcast, {"type": "menu_updated", "menu": menu})
+
+
+def clean_name(value: str | None, what: str) -> str:
+    name = (value or "").strip()
+    if not name:
+        raise HTTPException(422, f"{what} name is required")
+    if len(name) > MAX_NAME_LENGTH:
+        raise HTTPException(422, f"{what} name is too long ({MAX_NAME_LENGTH} characters at most)")
+    return name
+
+
+def check_price(price_cents: int) -> int:
+    if price_cents < 0:
+        raise HTTPException(422, "Price can't be negative")
+    if price_cents > MAX_PRICE_CENTS:
+        raise HTTPException(422, "Price is too high")
+    return price_cents
+
+
+def clean_description(value: str | None) -> str | None:
+    text_value = (value or "").strip()
+    if len(text_value) > 300:
+        raise HTTPException(422, "Description is too long (300 characters at most)")
+    return text_value or None
+
+
+def same_name(a: str, b: str) -> bool:
+    return a.strip().lower() == b.strip().lower()
+
+
+# Duplicate rule: no two *active* (not archived) categories with the same name, no
+# two active items with the same name in one category, no two active modifiers
+# with the same name on one item. Restoring an archived row checks the same rule.
+
+
+def check_category_name(session: Session, name: str, category_id: int | None = None) -> None:
+    for other in session.exec(select(Category).where(Category.archived == False)).all():  # noqa: E712
+        if other.id != category_id and same_name(other.name, name):
+            raise HTTPException(409, f"There is already a category called {other.name}")
+
+
+def check_item_name(session: Session, name: str, category: Category, item_id: int | None = None) -> None:
+    for other in category.items:
+        if other.id != item_id and not other.archived and same_name(other.name, name):
+            raise HTTPException(409, f"{category.name} already has an item called {other.name}")
+
+
+def check_modifier_name(item: MenuItem, name: str, modifier_id: int | None = None) -> None:
+    for other in item.modifiers:
+        if other.id != modifier_id and not other.archived and same_name(other.name, name):
+            raise HTTPException(409, f"{item.name} already has an option called {other.name}")
+
+
+def get_category(session: Session, category_id: int) -> Category:
+    category = session.exec(
+        select(Category).where(Category.id == category_id).options(selectinload(Category.items))
+    ).first()
+    if category is None:
+        raise HTTPException(404, "Category not found")
+    return category
+
+
+def get_menu_item(session: Session, item_id: int) -> MenuItem:
+    item = session.exec(
+        select(MenuItem).where(MenuItem.id == item_id).options(selectinload(MenuItem.modifiers))
+    ).first()
+    if item is None:
+        raise HTTPException(404, "Menu item not found")
+    return item
+
+
 @app.get("/api/menu", response_model=list[MenuCategory])
-def get_menu(session: SessionDep):
-    statement = select(MenuItem).options(selectinload(MenuItem.modifiers)).order_by(MenuItem.id)
-    groups: dict[str, list[MenuItemRead]] = {}
-    for item in session.exec(statement).all():
-        groups.setdefault(item.category, []).append(MenuItemRead.model_validate(item))
-    return [MenuCategory(category=name, items=items) for name, items in groups.items()]
+def get_menu(session: SessionDep, include_archived: bool = False):
+    return build_menu(session, include_archived)
+
+
+@app.post("/api/categories", response_model=MenuCategory, status_code=201)
+def add_category(payload: CategoryCreate, background_tasks: BackgroundTasks, session: SessionDep):
+    name = clean_name(payload.name, "Category")
+    check_category_name(session, name)
+    last = session.exec(select(Category).order_by(col(Category.position).desc())).first()
+    category = Category(name=name, position=(last.position + 1) if last else 0)
+    session.add(category)
+    session.commit()
+    session.refresh(category)
+    announce_menu(session, background_tasks)
+    return MenuCategory(id=category.id, category=category.name, archived=category.archived, items=[])
+
+
+@app.patch("/api/categories/{category_id}", response_model=MenuCategory)
+def edit_category(
+    category_id: int, payload: CategoryUpdate, background_tasks: BackgroundTasks, session: SessionDep
+):
+    category = get_category(session, category_id)
+    name = clean_name(payload.name, "Category") if payload.name is not None else category.name
+    becomes_active = payload.archived is False or (payload.archived is None and not category.archived)
+    if becomes_active and (payload.name is not None or category.archived):
+        check_category_name(session, name, category_id)
+    category.name = name
+    if payload.archived is not None:
+        category.archived = payload.archived
+    session.add(category)
+    session.commit()
+    announce_menu(session, background_tasks)
+    return build_menu_category(session, category_id)
+
+
+@app.post("/api/categories/{category_id}/move", response_model=list[MenuCategory])
+def move_category(
+    category_id: int, payload: CategoryMove, background_tasks: BackgroundTasks, session: SessionDep
+):
+    """Swap places with the neighbouring active category (archived ones keep theirs)."""
+    active = session.exec(
+        select(Category).where(Category.archived == False).order_by(Category.position, Category.id)  # noqa: E712
+    ).all()
+    index = next((i for i, c in enumerate(active) if c.id == category_id), None)
+    if index is None:
+        raise HTTPException(404, "Category not found (or archived)")
+    other = index - 1 if payload.direction == "up" else index + 1
+    if 0 <= other < len(active):
+        # Renumber first, so equal positions (shouldn't happen, but cheap) can't make a swap a no-op.
+        for position, category in enumerate(active):
+            category.position = position
+        active[index].position, active[other].position = active[other].position, active[index].position
+        session.add_all(active)
+        session.commit()
+        announce_menu(session, background_tasks)
+    return build_menu(session, include_archived=True)
+
+
+def build_menu_category(session: Session, category_id: int) -> MenuCategory:
+    return next(c for c in build_menu(session, include_archived=True) if c.id == category_id)
+
+
+@app.post("/api/menu", response_model=MenuItemRead, status_code=201)
+def add_menu_item(payload: MenuItemCreate, background_tasks: BackgroundTasks, session: SessionDep):
+    category = get_category(session, payload.category_id)
+    if category.archived:
+        raise HTTPException(422, f"{category.name} is archived; restore it first")
+    name = clean_name(payload.name, "Item")
+    check_item_name(session, name, category)
+    item = MenuItem(
+        name=name,
+        category_id=category.id,
+        price_cents=check_price(payload.price_cents),
+        description=clean_description(payload.description),
+    )
+    session.add(item)
+    session.commit()
+    announce_menu(session, background_tasks)
+    return MenuItemRead.model_validate(get_menu_item(session, item.id))
 
 
 @app.patch("/api/menu/{item_id}", response_model=MenuItemRead)
 def update_menu_item(
     item_id: int, payload: MenuItemUpdate, background_tasks: BackgroundTasks, session: SessionDep
 ):
-    # The kitchen's "86" switch: mark an item sold out (or back in stock) and tell
-    # every phone right away. POST /api/orders still rejects unavailable items.
-    statement = select(MenuItem).where(MenuItem.id == item_id).options(selectinload(MenuItem.modifiers))
-    item = session.exec(statement).first()
-    if item is None:
-        raise HTTPException(404, "Menu item not found")
-    item.available = payload.available
+    # Two callers: the kitchen's "86" switch (only `available`) and the manager's
+    # edits (any other field). POST /api/orders still rejects unavailable or archived items.
+    item = get_menu_item(session, item_id)
+    changes = payload.model_dump(exclude_unset=True)
+
+    if "name" in changes:
+        item.name = clean_name(payload.name, "Item")
+    if "price_cents" in changes:
+        item.price_cents = check_price(payload.price_cents)
+    if "description" in changes:
+        item.description = clean_description(payload.description)
+    if payload.category_id is not None:
+        item.category_id = payload.category_id
+    if payload.archived is not None:
+        item.archived = payload.archived
+    if payload.available is not None:
+        item.available = payload.available
+
+    category = get_category(session, item.category_id)
+    if category.archived and (payload.category_id is not None or payload.archived is False):
+        raise HTTPException(422, f"{category.name} is archived; restore it first")
+    if not item.archived and changes.keys() & {"name", "category_id", "archived"}:
+        check_item_name(session, item.name, category, item.id)
+
     session.add(item)
     session.commit()
     session.refresh(item)
-    updated = MenuItemRead.model_validate(item)
-    background_tasks.add_task(
-        manager.broadcast, {"type": "menu_item_updated", "item": updated.model_dump(mode="json")}
-    )
+    updated = MenuItemRead.model_validate(get_menu_item(session, item.id))
+    if changes.keys() == {"available"}:
+        # Just the 86 switch: the small message every app version understands.
+        background_tasks.add_task(
+            manager.broadcast, {"type": "menu_item_updated", "item": updated.model_dump(mode="json")}
+        )
+    else:
+        announce_menu(session, background_tasks)
     return updated
+
+
+@app.post("/api/menu/{item_id}/modifiers", response_model=ModifierRead, status_code=201)
+def add_modifier(item_id: int, payload: ModifierCreate, background_tasks: BackgroundTasks, session: SessionDep):
+    item = get_menu_item(session, item_id)
+    name = clean_name(payload.name, "Option")
+    check_modifier_name(item, name)
+    modifier = ModifierOption(menu_item_id=item.id, name=name, price_cents=check_price(payload.price_cents))
+    session.add(modifier)
+    session.commit()
+    session.refresh(modifier)
+    announce_menu(session, background_tasks)
+    return modifier
+
+
+@app.patch("/api/modifiers/{modifier_id}", response_model=ModifierRead)
+def edit_modifier(
+    modifier_id: int, payload: ModifierUpdate, background_tasks: BackgroundTasks, session: SessionDep
+):
+    modifier = session.get(ModifierOption, modifier_id)
+    if modifier is None:
+        raise HTTPException(404, "Option not found")
+    changes = payload.model_dump(exclude_unset=True)
+    if "name" in changes:
+        modifier.name = clean_name(payload.name, "Option")
+    if "price_cents" in changes:
+        modifier.price_cents = check_price(payload.price_cents)
+    if payload.archived is not None:
+        modifier.archived = payload.archived
+    if not modifier.archived and changes.keys() & {"name", "archived"}:
+        check_modifier_name(get_menu_item(session, modifier.menu_item_id), modifier.name, modifier.id)
+    session.add(modifier)
+    session.commit()
+    session.refresh(modifier)
+    announce_menu(session, background_tasks)
+    return modifier
 
 
 @app.post("/api/orders", response_model=OrderRead, status_code=201)
@@ -324,7 +575,10 @@ def create_order(
 
     menu_ids = {item.menu_item_id for item in payload.items}
     menu_items = {
-        m.id: m for m in session.exec(select(MenuItem).where(col(MenuItem.id).in_(menu_ids))).all()
+        m.id: m
+        for m in session.exec(
+            select(MenuItem).where(col(MenuItem.id).in_(menu_ids)).options(selectinload(MenuItem.category))
+        ).all()
     }
     modifier_ids = {mid for item in payload.items for mid in item.modifier_option_ids}
     modifiers = {
@@ -346,6 +600,8 @@ def create_order(
         menu_item = menu_items.get(line.menu_item_id)
         if menu_item is None:
             raise HTTPException(422, f"Menu item {line.menu_item_id} does not exist")
+        if menu_item.archived or menu_item.category.archived:
+            raise HTTPException(422, f"{menu_item.name} is no longer on the menu")
         if not menu_item.available:
             raise HTTPException(422, f"{menu_item.name} is not available")
         if line.seat is not None and line.seat > table.seats:
@@ -356,7 +612,10 @@ def create_order(
             modifier = modifiers.get(mid)
             if modifier is None or modifier.menu_item_id != menu_item.id:
                 raise HTTPException(422, f"Modifier {mid} does not belong to {menu_item.name}")
-            chosen.append(modifier)
+            if modifier.archived:
+                raise HTTPException(422, f"{modifier.name} is no longer offered for {menu_item.name}")
+            # Remember the price now, so later price changes don't alter this order.
+            chosen.append(OrderItemModifier(modifier_option_id=modifier.id, price_cents=modifier.price_cents))
 
         order.items.append(
             OrderItem(
@@ -364,7 +623,8 @@ def create_order(
                 quantity=line.quantity,
                 special_instructions=line.special_instructions or None,
                 seat=line.seat,
-                modifiers=chosen,
+                unit_price_cents=menu_item.price_cents,
+                modifier_links=chosen,
             )
         )
 

@@ -129,6 +129,49 @@ export function removeTable(id) {
   return request(`/api/tables/${id}`, { method: "DELETE" });
 }
 
+// ---- Manager: menu ----
+
+// Everything, archived rows included (the server app's getMenu leaves them out). Not cached.
+export function getFullMenu() {
+  return request("/api/menu?include_archived=true");
+}
+
+export function addCategory(name) {
+  return request("/api/categories", { method: "POST", body: JSON.stringify({ name }) });
+}
+
+// changes = { name?, archived? }
+export function updateCategory(id, changes) {
+  return request(`/api/categories/${id}`, { method: "PATCH", body: JSON.stringify(changes) });
+}
+
+// direction = "up" or "down"
+export function moveCategory(id, direction) {
+  return request(`/api/categories/${id}/move`, { method: "POST", body: JSON.stringify({ direction }) });
+}
+
+// item = { category_id, name, price_cents, description }
+export function addMenuItem(item) {
+  return request("/api/menu", { method: "POST", body: JSON.stringify(item) });
+}
+
+// changes = any of { name, category_id, price_cents, description, archived }
+export function updateMenuItem(id, changes) {
+  return request(`/api/menu/${id}`, { method: "PATCH", body: JSON.stringify(changes) });
+}
+
+export function addModifier(itemId, name, priceCents) {
+  return request(`/api/menu/${itemId}/modifiers`, {
+    method: "POST",
+    body: JSON.stringify({ name, price_cents: priceCents }),
+  });
+}
+
+// changes = any of { name, price_cents, archived }
+export function updateModifier(id, changes) {
+  return request(`/api/modifiers/${id}`, { method: "PATCH", body: JSON.stringify(changes) });
+}
+
 export function createOrder(order) {
   return request("/api/orders", { method: "POST", body: JSON.stringify(order) });
 }

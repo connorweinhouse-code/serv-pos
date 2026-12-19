@@ -75,6 +75,7 @@ export default function ItemScreen() {
 
   return (
     <Layout title={item.name} subtitle={formatPrice(item.price_cents)} back={goBack} footer={footer}>
+      {item.description && <p className="mb-4 text-lg text-ink-soft">{item.description}</p>}
       <section className="mb-6">
         <h2 className="mb-2 text-sm font-bold uppercase tracking-widest text-ink-soft">Seat</h2>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Seat">
