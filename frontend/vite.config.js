@@ -1,9 +1,41 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // Makes the app installable ("Add to Home Screen") and caches the app shell
+    // (HTML, JS, CSS, icons) so it still opens on a weak or dropped connection.
+    VitePWA({
+      registerType: "autoUpdate", // a new deploy replaces the cached app on the next visit
+      includeAssets: ["favicon.svg", "apple-touch-icon.png"],
+      manifest: {
+        name: "Serv POS",
+        short_name: "Serv",
+        description: "Restaurant orders for servers and the kitchen",
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        theme_color: "#0f172a",
+        background_color: "#0f172a",
+        icons: [
+          { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
+          { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          { src: "maskable-icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+      },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg,png}"],
+        // Any page address (/server/menu, /kitchen, ...) opens the cached app...
+        navigateFallback: "/index.html",
+        // ...but API calls and the live connection always go to the network.
+        navigateFallbackDenylist: [/^\/api\//, /^\/ws/],
+      },
+    }),
+  ],
   server: {
     // During development, send any request starting with /api to FastAPI...
     proxy: {

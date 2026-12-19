@@ -70,3 +70,19 @@ npm run dev
 The local SQLite database is `backend/serv_pos.db` (git-ignored). Set `DATABASE_URL` to use another database. Delete the file and re-run the seed to start fresh.
 
 The Vite dev server (http://localhost:5173) forwards `/api` requests to the back end on port 8000.
+
+## Production build (locally)
+
+FastAPI serves `frontend/dist` and sends `index.html` for any non-`/api` path, so one process serves everything:
+
+```sh
+cd frontend && npm run build
+cd ../backend && source .venv/bin/activate
+DATABASE_URL=sqlite:////tmp/serv_pos_prod.db uvicorn app.main:app --port 8001
+```
+
+Open http://localhost:8001. An empty database is seeded automatically on startup. The service worker only runs in the built app, not under `npm run dev`.
+
+## Deploy (Render)
+
+`render.yaml` is a Blueprint: one free web service (single instance) plus a free PostgreSQL database whose `DATABASE_URL` is wired in. `postgres://` URLs are rewritten to the psycopg driver in `backend/app/db.py`.

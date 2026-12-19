@@ -1,0 +1,30 @@
+# Render Blueprint: one web service (FastAPI serving the API, WebSocket and built React app)
+# plus a free PostgreSQL database. Deploy via Render dashboard → New → Blueprint → this repo.
+
+services:
+  - type: web
+    name: serv-pos
+    runtime: python
+    plan: free
+    buildCommand: >-
+      pip install -r backend/requirements.txt &&
+      cd frontend && npm ci --include=dev && npm run build
+    # Exactly one process: live updates are broadcast in memory (see backend/app/realtime.py).
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    numInstances: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.3
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: serv-pos-db
+          property: connectionString
+
+databases:
+  - name: serv-pos-db
+    plan: free
+    databaseName: serv_pos
+    user: serv_pos

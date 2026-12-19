@@ -1,5 +1,7 @@
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -13,12 +15,13 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
+from fastapi.responses import FileResponse
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from sqlmodel import Session, col, select
 
-from app.db import get_session, init_db
+from app.db import engine, get_session, init_db
 from app.models import (
     ACTIVE_STATUSES,
     COMPLETED_STATUSES,
@@ -33,6 +36,7 @@ from app.models import (
     utcnow,
 )
 from app.realtime import manager
+from app.seed import seed
 from app.schemas import (
     MenuCategory,
     MenuItemRead,
@@ -48,6 +52,9 @@ from app.schemas import (
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    # A brand-new database (e.g. the first deploy) gets the tables and sample menu.
+    with Session(engine) as session:
+        seed(session)
     yield
 
 
@@ -283,3 +290,31 @@ def update_order_status(
     updated = to_order_read(load_order(session, oid))
     background_tasks.add_task(broadcast_order, "order_updated", updated)
     return updated
+
+
+# --- The built React app (frontend/dist), served from the same address as the API ---
+
+FRONTEND_DIST = Path(os.environ.get("FRONTEND_DIST", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
+NO_CACHE = {"Cache-Control": "no-cache"}  # always check for a newer copy of these files
+
+
+@app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+def api_not_found(path: str):
+    # Unknown /api addresses get a JSON 404 instead of the React page below.
+    raise HTTPException(404, "Not found")
+
+
+@app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+def frontend(path: str):
+    if not FRONTEND_DIST.is_dir():
+        raise HTTPException(404, "Front end not built. Run `npm run build` in frontend/.")
+
+    file = (FRONTEND_DIST / path).resolve()
+    if path and file.is_file() and file.is_relative_to(FRONTEND_DIST.resolve()):
+        if path.startswith("assets/"):
+            # Vite puts a content hash in these names, so they can be cached forever.
+            return FileResponse(file, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+        return FileResponse(file, headers=NO_CACHE)
+
+    # Any other address (/server/tables, /kitchen, ...) is a front-end route: send the app.
+    return FileResponse(FRONTEND_DIST / "index.html", headers=NO_CACHE)
