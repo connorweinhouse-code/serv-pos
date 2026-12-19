@@ -51,21 +51,23 @@ export default function ServerShell() {
           {alerts.map((order) => (
             <div
               key={order.id}
-              className="mx-auto flex w-full max-w-xl items-center gap-2 rounded-2xl bg-emerald-600 p-3 text-white shadow-xl ring-4 ring-emerald-300"
+              className="mx-auto flex w-full max-w-xl animate-rise items-center gap-2 rounded-2xl bg-ready p-3 text-ink shadow-xl ring-4 ring-ready-soft"
             >
-              <p className="flex-1 text-xl font-bold">{order.table_label} is ready to serve!</p>
+              <p className="flex-1 text-xl font-bold">
+                <span className="font-display text-3xl font-black uppercase">{order.table_label}</span> is ready to serve!
+              </p>
               <button
                 onClick={() => {
                   dismiss(order.id);
                   navigate("/server/my-orders");
                 }}
-                className="min-h-12 rounded-xl bg-white px-4 text-lg font-bold text-emerald-800"
+                className="min-h-12 rounded-xl bg-ink px-4 text-lg font-bold text-paper"
               >
                 View
               </button>
               <button
                 onClick={() => dismiss(order.id)}
-                className="min-h-12 rounded-xl bg-emerald-800 px-4 text-lg font-bold"
+                className="min-h-12 rounded-xl border-2 border-ink px-4 text-lg font-bold"
               >
                 OK
               </button>

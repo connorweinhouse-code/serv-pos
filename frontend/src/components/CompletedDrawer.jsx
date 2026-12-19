@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { changeOrderStatus, getRecentlyCompleted } from "../api.js";
 import { timeAgo } from "../utils.js";
+import Drawer, { DrawerError } from "./Drawer.jsx";
 
 // Kitchen side panel: the last 10 ready/served orders, each with a "Recall"
 // button that sends it back to in_progress (e.g. a dish has to be remade).
@@ -53,66 +54,49 @@ export default function CompletedDrawer({ open, onClose, changeCount, onRecalled
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex justify-end bg-black/60" onClick={onClose}>
-      <aside
-        className="flex h-full w-full max-w-md flex-col bg-slate-900 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-        aria-label="Recently completed"
-      >
-        <header className="flex items-center justify-between gap-3 border-b border-slate-700 p-4">
-          <h2 className="text-2xl font-black">Recently completed</h2>
-          <button onClick={onClose} className="min-h-14 rounded-xl bg-slate-700 px-5 text-lg font-bold active:bg-slate-600">
-            Close
-          </button>
-        </header>
+    <Drawer title="Recently completed" onClose={onClose}>
+      {error && <DrawerError>{error}</DrawerError>}
+      {orders === null && !error && <p className="py-12 text-center text-xl text-muted">Loading…</p>}
+      {orders?.length === 0 && <p className="py-12 text-center text-xl text-muted">Nothing completed yet</p>}
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-4">
-          {error && (
-            <p role="alert" className="rounded-lg bg-red-900/60 p-3 font-semibold text-red-100">
-              {error}
-            </p>
-          )}
-          {orders === null && !error && <p className="py-12 text-center text-xl text-slate-400">Loading…</p>}
-          {orders?.length === 0 && <p className="py-12 text-center text-xl text-slate-500">Nothing completed yet</p>}
-
-          {orders?.map((order) => (
-            <article key={order.id} className="rounded-xl bg-slate-800 p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-3xl font-black">{order.table_label}</p>
-                  <p className="text-slate-300">
-                    {order.server_name} · {order.status === "served" ? "served" : "ready"} {timeAgo(order.updated_at)}
-                  </p>
-                </div>
-                <span
-                  className={`rounded-full px-3 py-0.5 text-sm font-bold ${
-                    order.status === "served" ? "bg-slate-600 text-slate-100" : "bg-emerald-500 text-slate-950"
-                  }`}
-                >
-                  {order.status === "served" ? "Served" : "Ready"}
-                </span>
+      <div className="space-y-3">
+        {orders?.map((order) => (
+          <article key={order.id} className="rounded-2xl border border-ink-3 bg-ink p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-display text-5xl font-black leading-none">{order.table_label}</p>
+                <p className="mt-1 font-bold text-muted">
+                  {order.server_name} · {order.status === "served" ? "served" : "ready"} {timeAgo(order.updated_at)}
+                </p>
               </div>
-              <ul className="my-3 space-y-1 text-lg">
-                {order.items.map((item) => (
-                  <li key={item.id}>
-                    <span className="font-bold">{item.quantity}×</span> {item.name}
-                    {item.modifiers.length > 0 && (
-                      <span className="text-amber-300"> · {item.modifiers.map((m) => m.name).join(", ")}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <button
-                onClick={() => recall(order)}
-                disabled={recallingId === order.id}
-                className="min-h-14 w-full rounded-xl bg-orange-500 text-xl font-black text-slate-950 active:bg-orange-400 disabled:opacity-50"
+              <span
+                className={`rounded-full px-3 py-0.5 text-sm font-bold uppercase tracking-wide ${
+                  order.status === "served" ? "bg-ink-3 text-paper" : "bg-ready text-ink"
+                }`}
               >
-                {recallingId === order.id ? "…" : "↩ Recall to kitchen"}
-              </button>
-            </article>
-          ))}
-        </div>
-      </aside>
-    </div>
+                {order.status === "served" ? "Served" : "Ready"}
+              </span>
+            </div>
+            <ul className="my-3 space-y-1 text-lg">
+              {order.items.map((item) => (
+                <li key={item.id}>
+                  <span className="font-bold">{item.quantity}×</span> {item.name}
+                  {item.modifiers.length > 0 && (
+                    <span className="font-bold text-cooking"> · {item.modifiers.map((m) => m.name).join(", ")}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={() => recall(order)}
+              disabled={recallingId === order.id}
+              className="min-h-14 w-full rounded-xl bg-accent font-display text-3xl font-black uppercase tracking-wide text-ink disabled:opacity-50"
+            >
+              {recallingId === order.id ? "…" : "↩ Recall to kitchen"}
+            </button>
+          </article>
+        ))}
+      </div>
+    </Drawer>
   );
 }

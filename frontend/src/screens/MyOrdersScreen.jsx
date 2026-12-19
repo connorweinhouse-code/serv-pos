@@ -3,7 +3,7 @@ import { Link, useOutletContext } from "react-router";
 import { updateOrderStatus } from "../api.js";
 import Layout, { HeaderLink } from "../components/Layout.jsx";
 import OrdersTabs from "../components/OrdersTabs.jsx";
-import { Loading, primaryClass } from "../components/ui.jsx";
+import { Loading, alertClass, cardClass, primaryClass } from "../components/ui.jsx";
 import { useOrder } from "../OrderContext.jsx";
 import { STATUS } from "../orderStatus.js";
 import { timeAgo } from "../utils.js";
@@ -19,8 +19,8 @@ export default function MyOrdersScreen() {
       <OrdersTabs />
       {!orders && <Loading />}
       {orders?.length === 0 && (
-        <div className="rounded-xl bg-white p-6 text-center shadow-sm">
-          <p className="mb-4 text-lg text-slate-600">No active orders.</p>
+        <div className={`p-6 text-center ${cardClass}`}>
+          <p className="mb-4 text-lg text-ink-soft">No active orders.</p>
           <Link to="/server/tables" className={primaryClass}>
             Start an order
           </Link>
@@ -52,18 +52,18 @@ function OrderCard({ order, onChanged }) {
   }
 
   return (
-    <li className={`rounded-xl p-4 shadow-sm ${status.card}`}>
+    <li className={`rounded-2xl border p-4 ${status.card}`}>
       <div className="flex items-center justify-between gap-3">
-        <span className="text-3xl font-bold">{order.table_label}</span>
+        <span className="font-display text-5xl font-black leading-none">{order.table_label}</span>
         <span className={`rounded-full px-3 py-1 text-base font-bold ${status.badge}`}>{status.label}</span>
       </div>
-      <p className="mb-2 text-sm text-slate-500">Sent {timeAgo(order.placed_at)}</p>
+      <p className="mb-2 mt-1 text-sm font-bold text-ink-soft">Sent {timeAgo(order.placed_at)}</p>
       <ul className="text-lg">
         {order.items.map((item) => (
           <li key={item.id}>
-            <span className="font-semibold">{item.quantity}×</span> {item.name}
+            <span className="font-bold">{item.quantity}×</span> {item.name}
             {item.modifiers.length > 0 && (
-              <span className="text-slate-600"> · {item.modifiers.map((m) => m.name).join(", ")}</span>
+              <span className="font-bold text-accent-strong"> · {item.modifiers.map((m) => m.name).join(", ")}</span>
             )}
           </li>
         ))}
@@ -71,7 +71,7 @@ function OrderCard({ order, onChanged }) {
       {order.status === "ready" && (
         <>
           {error && (
-            <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 font-semibold text-red-800">
+            <p role="alert" className={`mt-3 ${alertClass}`}>
               {error}
             </p>
           )}

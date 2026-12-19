@@ -21,6 +21,8 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 - The server's name and the unsent order (including its id) live in `OrderContext.jsx` and are saved to localStorage.
 - Routes: `/` is the home screen (pick Server or Kitchen display; the choice is saved in localStorage as `servpos.role` and skips the home screen next time), the server app lives under `/server/...`, and the kitchen at `/kitchen`. Both views have a "Switch role" link that clears the saved role.
 - Mobile-first: tap targets at least 44px, minimal taps, readable at a glance.
+- **Design tokens** live in `@theme` in `frontend/src/index.css`: dominant tone `ink`/`paper`/`card`/`line`, one accent (`accent`, paprika), status colors `new`, `cooking`, `ready`, `soldout` (also offline and errors) and `note` (special instructions). Use these utilities (`bg-ink`, `text-accent`, `border-line`, ...) instead of Tailwind's default palette. Fonts are bundled locally (works offline): `font-display` (Big Shoulders Display) for headings, table numbers and timers, and Atkinson Hyperlegible as the body font.
+- Shared styles: `components/ui.jsx` (`primaryClass`, `secondaryClass`, `cardClass`, `alertClass`, `chipClass`, buttons), `orderStatus.js` (`STATUS` for the server app, `KITCHEN_STATUS` for the kitchen), `components/Drawer.jsx` (kitchen side panels).
 
 ## Menu availability ("86")
 

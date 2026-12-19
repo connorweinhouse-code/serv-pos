@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { createOrder } from "../api.js";
 import Layout, { HeaderLink } from "../components/Layout.jsx";
-import { PrimaryButton, StepButton, primaryClass, secondaryClass } from "../components/ui.jsx";
+import { PrimaryButton, StepButton, alertClass, cardClass, primaryClass, secondaryClass } from "../components/ui.jsx";
 import { useMenu } from "../menuStore.js";
 import { useOrder } from "../OrderContext.jsx";
 import { formatPrice, lineTotalCents, orderTotalCents } from "../utils.js";
@@ -22,19 +22,23 @@ export default function ReviewScreen() {
     return (
       <Layout title={stillWaiting ? "Order saved" : "Order sent"}>
         {stillWaiting ? (
-          <div className="mb-6 rounded-2xl bg-amber-400 p-8 text-center text-slate-950 shadow">
+          <div className="mb-6 animate-rise rounded-3xl bg-cooking p-8 text-center text-ink">
             <p className="text-6xl" aria-hidden>
               ⏳
             </p>
-            <p className="mt-2 text-2xl font-bold">{sent.table} saved on this phone</p>
+            <p className="mt-2 text-2xl font-bold">
+              <span className="font-display text-4xl font-black uppercase">{sent.table}</span> saved on this phone
+            </p>
             <p className="mt-1 text-lg">No connection right now. It will be sent automatically when you're back online.</p>
           </div>
         ) : (
-          <div className="mb-6 rounded-2xl bg-emerald-600 p-8 text-center text-white shadow">
+          <div className="mb-6 animate-rise rounded-3xl bg-ready p-8 text-center text-ink">
             <p className="text-6xl" aria-hidden>
               ✓
             </p>
-            <p className="mt-2 text-2xl font-bold">{sent.table} sent to the kitchen</p>
+            <p className="mt-2 text-2xl font-bold">
+              <span className="font-display text-4xl font-black uppercase">{sent.table}</span> sent to the kitchen
+            </p>
           </div>
         )}
         <div className="grid gap-3">
@@ -108,12 +112,12 @@ export default function ReviewScreen() {
   const footer = (
     <>
       {soldOutCount > 0 ? (
-        <p role="alert" className="mb-2 rounded-lg bg-red-50 p-3 font-semibold text-red-800">
+        <p role="alert" className={`mb-2 ${alertClass}`}>
           Remove the sold-out item{soldOutCount === 1 ? "" : "s"} to send this order.
         </p>
       ) : (
         error && (
-          <p role="alert" className="mb-2 rounded-lg bg-red-50 p-3 font-semibold text-red-800">
+          <p role="alert" className={`mb-2 ${alertClass}`}>
             Not sent: {error}
           </p>
         )
@@ -133,8 +137,8 @@ export default function ReviewScreen() {
       footer={footer}
     >
       {lines.length === 0 ? (
-        <div className="rounded-xl bg-white p-6 text-center shadow-sm">
-          <p className="mb-4 text-lg text-slate-600">No items yet.</p>
+        <div className={`p-6 text-center ${cardClass}`}>
+          <p className="mb-4 text-lg text-ink-soft">No items yet.</p>
           <Link to="/server/menu" className={primaryClass}>
             Add items
           </Link>
@@ -144,22 +148,28 @@ export default function ReviewScreen() {
           {lines.map((line) => (
             <li
               key={line.key}
-              className={`rounded-xl p-4 shadow-sm ${soldOutIds.has(line.menuItemId) ? "bg-red-50 ring-2 ring-red-500" : "bg-white"}`}
+              className={`p-4 ${
+                soldOutIds.has(line.menuItemId)
+                  ? "rounded-2xl border border-soldout bg-soldout-soft ring-2 ring-soldout"
+                  : cardClass
+              }`}
             >
               {soldOutIds.has(line.menuItemId) && (
-                <p className="mb-2 inline-block rounded-full bg-red-600 px-3 py-0.5 text-sm font-bold text-white">
+                <p className="mb-2 inline-block rounded-full bg-soldout px-3 py-0.5 text-sm font-bold uppercase tracking-wide text-white">
                   Sold out: remove this item
                 </p>
               )}
               <div className="flex justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-lg font-semibold">{line.name}</p>
+                  <p className="text-lg font-bold">{line.name}</p>
                   {line.modifiers.length > 0 && (
-                    <p className="text-slate-600">{line.modifiers.map((m) => m.name).join(", ")}</p>
+                    <p className="font-bold text-accent-strong">{line.modifiers.map((m) => m.name).join(", ")}</p>
                   )}
-                  {line.notes && <p className="italic text-amber-800">“{line.notes}”</p>}
+                  {line.notes && (
+                    <p className="mt-1 inline-block rounded-lg bg-note px-2 py-0.5 font-bold text-ink">“{line.notes}”</p>
+                  )}
                 </div>
-                <p className="text-lg font-semibold tabular-nums">{formatPrice(lineTotalCents(line))}</p>
+                <p className="text-lg font-bold tabular-nums">{formatPrice(lineTotalCents(line))}</p>
               </div>
               <div className="mt-3 flex items-center gap-3">
                 <StepButton
@@ -169,7 +179,7 @@ export default function ReviewScreen() {
                 >
                   −
                 </StepButton>
-                <span className="w-8 text-center text-2xl font-bold tabular-nums">{line.quantity}</span>
+                <span className="w-10 text-center font-display text-4xl font-black tabular-nums">{line.quantity}</span>
                 <StepButton
                   label="More"
                   onClick={() => changeQuantity(line.key, 1)}
@@ -180,7 +190,7 @@ export default function ReviewScreen() {
                 <button
                   onClick={() => removeLine(line.key)}
                   disabled={sending}
-                  className="ml-auto min-h-12 rounded-lg px-4 font-semibold text-red-700 active:bg-red-50 disabled:opacity-40"
+                  className="ml-auto min-h-12 rounded-xl px-4 font-bold text-soldout active:bg-soldout-soft disabled:opacity-40"
                 >
                   Remove
                 </button>
@@ -192,14 +202,14 @@ export default function ReviewScreen() {
 
       {lines.length > 0 && (
         <>
-          <div className="mt-4 flex justify-between px-1 text-2xl font-bold">
+          <div className="mt-5 flex items-baseline justify-between border-t-2 border-dashed border-line px-1 pt-4 text-2xl font-bold">
             <span>Total</span>
-            <span className="tabular-nums">{formatPrice(total)}</span>
+            <span className="font-display text-4xl font-black tabular-nums">{formatPrice(total)}</span>
           </div>
           <button
             onClick={discard}
             disabled={sending}
-            className="mt-6 min-h-12 w-full rounded-lg font-semibold text-slate-500 active:bg-slate-200"
+            className="mt-6 min-h-12 w-full rounded-xl font-bold text-ink-soft underline decoration-2 underline-offset-4 active:bg-line"
           >
             Discard order
           </button>

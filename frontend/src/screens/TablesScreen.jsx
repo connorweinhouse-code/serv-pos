@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router";
 import { getTables } from "../api.js";
 import Layout, { HeaderLink } from "../components/Layout.jsx";
 import SwitchRoleLink from "../components/SwitchRoleLink.jsx";
-import { ErrorMessage, Loading } from "../components/ui.jsx";
+import { ErrorMessage, Loading, cardClass } from "../components/ui.jsx";
 import { useOrder } from "../OrderContext.jsx";
 import { useAsync } from "../useAsync.js";
 import { countItems } from "../utils.js";
@@ -27,11 +27,11 @@ export default function TablesScreen() {
 
   return (
     <Layout title="Pick a table" action={<HeaderLink to="/server/my-orders">My orders</HeaderLink>}>
-      <div className="mb-4 flex items-center justify-between rounded-xl bg-white px-4 py-2 shadow-sm">
+      <div className={`mb-4 flex items-center justify-between px-4 py-2 ${cardClass}`}>
         <span className="text-lg">
           Server: <strong>{serverName}</strong>
         </span>
-        <Link to="/server/name" className="flex min-h-11 items-center px-2 font-semibold text-sky-700">
+        <Link to="/server/name" className="flex min-h-11 items-center px-2 font-bold text-accent-strong">
           Change
         </Link>
       </div>
@@ -39,7 +39,7 @@ export default function TablesScreen() {
       {itemCount > 0 && (
         <Link
           to="/server/menu"
-          className="mb-4 flex min-h-14 items-center justify-between rounded-xl bg-amber-100 px-4 text-lg font-semibold text-amber-900"
+          className="mb-4 flex min-h-14 items-center justify-between rounded-2xl border-2 border-accent bg-accent-soft px-4 text-lg font-bold text-ink"
         >
           <span>
             Continue {draft.table.label} · {itemCount} item{itemCount === 1 ? "" : "s"}
@@ -56,12 +56,12 @@ export default function TablesScreen() {
             <button
               key={table.id}
               onClick={() => pick(table)}
-              className={`flex h-24 flex-col items-center justify-center rounded-2xl bg-white shadow-sm active:scale-[0.97] ${
-                draft?.table.id === table.id ? "ring-4 ring-amber-400" : ""
+              className={`flex h-24 flex-col items-center justify-center rounded-2xl border bg-card active:bg-paper ${
+                draft?.table.id === table.id ? "border-accent ring-4 ring-accent" : "border-line"
               }`}
             >
-              <span className="text-3xl font-bold">{table.label}</span>
-              <span className="text-sm text-slate-500">{table.seats} seats</span>
+              <span className="font-display text-5xl font-black leading-none">{table.label}</span>
+              <span className="mt-1 text-sm font-bold text-ink-soft">{table.seats} seats</span>
             </button>
           ))}
         </div>

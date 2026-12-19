@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router";
 import ServerStatusBar from "./ServerStatusBar.jsx";
 
@@ -5,6 +6,18 @@ import ServerStatusBar from "./ServerStatusBar.jsx";
 // `back` can be a path ("/server/tables") or a function to run.
 export default function Layout({ title, subtitle, back, action, footer, children }) {
   const navigate = useNavigate();
+  const headerRef = useRef(null);
+
+  // Publish the header's real height (it grows with the connection/outbox bars)
+  // as --header-h, so sticky bars below it (menu categories) sit right under it.
+  useEffect(() => {
+    const header = headerRef.current;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
 
   function goBack() {
     if (typeof back === "function") back();
@@ -12,14 +25,14 @@ export default function Layout({ title, subtitle, back, action, footer, children
   }
 
   return (
-    <div className="flex min-h-dvh flex-col text-slate-900">
-      <header className="sticky top-0 z-20 bg-slate-900 text-white">
+    <div className="flex min-h-dvh flex-col text-ink">
+      <header ref={headerRef} className="sticky top-0 z-20 bg-ink text-paper">
         <div className="mx-auto flex h-16 max-w-xl items-center gap-2 px-2">
           {back ? (
             <button
               onClick={goBack}
               aria-label="Back"
-              className="flex size-12 shrink-0 items-center justify-center rounded-lg text-3xl active:bg-slate-700"
+              className="flex size-12 shrink-0 items-center justify-center rounded-xl text-4xl leading-none active:bg-ink-3"
             >
               ‹
             </button>
@@ -27,18 +40,20 @@ export default function Layout({ title, subtitle, back, action, footer, children
             <div className="w-2" />
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-bold leading-tight">{title}</h1>
-            {subtitle && <p className="truncate text-sm text-slate-300">{subtitle}</p>}
+            <h1 className="truncate font-display text-[1.75rem] font-extrabold uppercase leading-none tracking-wide">
+              {title}
+            </h1>
+            {subtitle && <p className="mt-0.5 truncate text-sm font-bold text-muted">{subtitle}</p>}
           </div>
           {action}
         </div>
         <ServerStatusBar />
       </header>
 
-      <main className={`mx-auto w-full max-w-xl flex-1 p-4 ${footer ? "pb-36" : ""}`}>{children}</main>
+      <main className={`mx-auto w-full max-w-xl flex-1 animate-rise p-4 ${footer ? "pb-36" : ""}`}>{children}</main>
 
       {footer && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 backdrop-blur">
           <div className="mx-auto max-w-xl p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>
         </div>
       )}
@@ -50,7 +65,7 @@ export function HeaderLink({ to, children }) {
   return (
     <Link
       to={to}
-      className="flex min-h-12 shrink-0 items-center rounded-lg bg-slate-700 px-3 font-semibold active:bg-slate-600"
+      className="flex min-h-12 shrink-0 items-center rounded-xl border-2 border-accent px-3 font-bold text-paper active:bg-accent"
     >
       {children}
     </Link>

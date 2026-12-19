@@ -3,7 +3,7 @@ import { useOutletContext } from "react-router";
 import { getOrderHistory } from "../api.js";
 import Layout, { HeaderLink } from "../components/Layout.jsx";
 import OrdersTabs from "../components/OrdersTabs.jsx";
-import { ErrorMessage, Loading } from "../components/ui.jsx";
+import { ErrorMessage, Loading, cardClass, chipClass } from "../components/ui.jsx";
 import { useOrder } from "../OrderContext.jsx";
 import { STATUS } from "../orderStatus.js";
 import { formatClock, startOfToday } from "../utils.js";
@@ -39,11 +39,6 @@ export default function HistoryScreen() {
   const shown = tableFilter === "all" ? orders : orders?.filter((o) => o.table_id === tableFilter);
   const servedCount = orders?.filter((o) => o.status === "served").length ?? 0;
 
-  const chip = (selected) =>
-    `min-h-12 shrink-0 rounded-full px-5 text-base font-semibold shadow-sm ${
-      selected ? "bg-slate-900 text-white" : "bg-white text-slate-700"
-    }`;
-
   return (
     <Layout title="My orders" subtitle={serverName} back="/server/tables" action={<HeaderLink to="/server/tables">New order</HeaderLink>}>
       <OrdersTabs />
@@ -53,18 +48,18 @@ export default function HistoryScreen() {
 
       {orders && (
         <>
-          <p className="mb-3 text-slate-600">
+          <p className="mb-3 text-ink-soft">
             Today: <strong>{orders.length}</strong> order{orders.length === 1 ? "" : "s"}, <strong>{servedCount}</strong>{" "}
             served
           </p>
 
           {tables.length > 1 && (
             <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1">
-              <button onClick={() => setTableFilter("all")} className={chip(tableFilter === "all")}>
+              <button onClick={() => setTableFilter("all")} className={chipClass(tableFilter === "all")}>
                 All tables
               </button>
               {tables.map(([id, label]) => (
-                <button key={id} onClick={() => setTableFilter(id)} className={chip(tableFilter === id)}>
+                <button key={id} onClick={() => setTableFilter(id)} className={chipClass(tableFilter === id)}>
                   {label}
                 </button>
               ))}
@@ -72,25 +67,25 @@ export default function HistoryScreen() {
           )}
 
           {shown.length === 0 && (
-            <p className="rounded-xl bg-white p-6 text-center text-lg text-slate-600 shadow-sm">No orders yet today.</p>
+            <p className={`p-6 text-center text-lg text-ink-soft ${cardClass}`}>No orders yet today.</p>
           )}
 
           <ul className="grid gap-3">
             {shown.map((order) => {
               const status = STATUS[order.status];
               return (
-                <li key={order.id} className={`rounded-xl p-4 shadow-sm ${status.card}`}>
+                <li key={order.id} className={`rounded-2xl border p-4 ${status.card}`}>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-2xl font-bold">{order.table_label}</span>
+                    <span className="font-display text-4xl font-black leading-none">{order.table_label}</span>
                     <span className={`rounded-full px-3 py-1 text-sm font-bold ${status.badge}`}>{status.label}</span>
                   </div>
-                  <p className="mb-2 text-sm text-slate-500">Sent at {formatClock(order.placed_at)}</p>
+                  <p className="mb-2 mt-1 text-sm font-bold text-ink-soft">Sent at {formatClock(order.placed_at)}</p>
                   <ul className={`text-base ${order.status === "cancelled" ? "line-through" : ""}`}>
                     {order.items.map((item) => (
                       <li key={item.id}>
-                        <span className="font-semibold">{item.quantity}×</span> {item.name}
+                        <span className="font-bold">{item.quantity}×</span> {item.name}
                         {item.modifiers.length > 0 && (
-                          <span className="text-slate-600"> · {item.modifiers.map((m) => m.name).join(", ")}</span>
+                          <span className="font-bold text-accent-strong"> · {item.modifiers.map((m) => m.name).join(", ")}</span>
                         )}
                       </li>
                     ))}

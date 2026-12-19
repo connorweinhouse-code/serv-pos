@@ -5,6 +5,7 @@ import CompletedDrawer from "../components/CompletedDrawer.jsx";
 import ConnectionBanner from "../components/ConnectionBanner.jsx";
 import SwitchRoleLink from "../components/SwitchRoleLink.jsx";
 import { useMenu } from "../menuStore.js";
+import { KITCHEN_STATUS as STATUS } from "../orderStatus.js";
 import { useLiveOrders } from "../useLiveOrders.js";
 import { formatElapsed } from "../utils.js";
 
@@ -17,12 +18,6 @@ const LATE_MINUTES = 15;
 // offline on the server's phone) gets a "sent late" tag.
 const SENT_LATE_MS = 60 * 1000;
 
-const STATUS = {
-  new: { label: "New", chip: "bg-sky-500/20 text-sky-200" },
-  in_progress: { label: "Cooking", chip: "bg-amber-500/20 text-amber-200" },
-  ready: { label: "Ready", chip: "bg-emerald-500 text-slate-950" },
-};
-
 // Status names for messages, including the ones that take a ticket off the screen.
 function statusName(status) {
   return STATUS[status]?.label ?? { served: "Served", cancelled: "Cancelled" }[status] ?? status;
@@ -30,8 +25,8 @@ function statusName(status) {
 
 // The one button each status gets, and the status it moves the order to.
 const NEXT_STEP = {
-  new: { label: "Start", to: "in_progress", style: "bg-amber-400 text-slate-950 active:bg-amber-300" },
-  in_progress: { label: "Ready", to: "ready", style: "bg-emerald-500 text-slate-950 active:bg-emerald-400" },
+  new: { label: "Start", to: "in_progress", style: "bg-cooking text-ink" },
+  in_progress: { label: "Ready", to: "ready", style: "bg-ready text-ink" },
 };
 
 export default function KitchenScreen() {
@@ -85,35 +80,37 @@ export default function KitchenScreen() {
   }
 
   return (
-    <div className="min-h-dvh bg-slate-950 text-white">
+    <div className="min-h-dvh bg-ink text-paper">
       <div className="sticky top-0 z-10">
         <ConnectionBanner status={status} />
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-slate-950/95 px-6 py-4">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-ink-3 bg-ink/95 px-6 py-3 backdrop-blur">
           <div className="flex items-baseline gap-3">
-            <h1 className="text-3xl font-black">Kitchen</h1>
-            <SwitchRoleLink className="text-slate-400" />
+            <h1 className="font-display text-5xl font-black uppercase leading-none tracking-wide">
+              Kitchen<span className="text-accent">.</span>
+            </h1>
+            <SwitchRoleLink className="text-muted" />
           </div>
-          <div className="flex items-center gap-6 text-xl">
-            <span>
-              <strong>{count("new")}</strong> new
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xl">
+            <span className="text-muted">
+              <strong className="font-display text-4xl font-black text-new">{count("new")}</strong> new
             </span>
-            <span>
-              <strong>{count("in_progress")}</strong> cooking
+            <span className="text-muted">
+              <strong className="font-display text-4xl font-black text-cooking">{count("in_progress")}</strong> cooking
             </span>
-            <span>
-              <strong>{count("ready")}</strong> ready
+            <span className="text-muted">
+              <strong className="font-display text-4xl font-black text-ready-light">{count("ready")}</strong> ready
             </span>
             <button
               onClick={() => setMenuOpen(true)}
               className={`min-h-12 rounded-xl px-4 text-lg font-bold ${
-                soldOutCount > 0 ? "bg-red-700 active:bg-red-600" : "bg-slate-800 active:bg-slate-700"
+                soldOutCount > 0 ? "bg-soldout text-white" : "border-2 border-ink-3 bg-ink-2 active:bg-ink-3"
               }`}
             >
               Menu availability{soldOutCount > 0 ? ` · ${soldOutCount} sold out` : ""}
             </button>
             <button
               onClick={() => setDrawerOpen(true)}
-              className="min-h-12 rounded-xl bg-slate-800 px-4 text-lg font-bold active:bg-slate-700"
+              className="min-h-12 rounded-xl border-2 border-ink-3 bg-ink-2 px-4 text-lg font-bold active:bg-ink-3"
             >
               Recently completed
             </button>
@@ -121,26 +118,34 @@ export default function KitchenScreen() {
         </header>
       </div>
 
-      <main className="p-6">
-        {orders === null && <p className="py-24 text-center text-2xl text-slate-400">Connecting…</p>}
-        {orders?.length === 0 && <p className="py-24 text-center text-3xl text-slate-500">No active tickets</p>}
+      <main className="animate-rise p-6">
+        {orders === null && <p className="py-24 text-center text-2xl text-muted">Connecting…</p>}
+        {orders?.length === 0 && (
+          <p className="py-24 text-center font-display text-5xl font-extrabold uppercase tracking-wide text-ink-3">
+            No active tickets
+          </p>
+        )}
 
         {/* Tickets still to cook, oldest first: the top-left one is always next. */}
         {orders?.length > 0 && (
-          <section className="rounded-2xl border-2 border-amber-600 bg-amber-950/30 p-4">
-            <h2 className="mb-4 text-2xl font-black text-amber-300">Cooking required ({toCook.length})</h2>
+          <section className="rounded-3xl border-2 border-cooking/50 bg-cooking/5 p-4">
+            <h2 className="mb-4 font-display text-3xl font-extrabold uppercase tracking-wide text-cooking">
+              Cooking required ({toCook.length})
+            </h2>
             {toCook.length > 0 ? (
               renderGrid(toCook)
             ) : (
-              <p className="py-8 text-center text-2xl text-slate-400">Nothing to cook</p>
+              <p className="py-8 text-center text-2xl text-muted">Nothing to cook</p>
             )}
           </section>
         )}
 
         {/* Finished tickets waiting for a server, kept apart so they don't crowd the queue. */}
         {ready.length > 0 && (
-          <section className="mt-8 rounded-2xl border-2 border-emerald-700 bg-emerald-950/40 p-4">
-            <h2 className="mb-4 text-2xl font-black text-emerald-300">Ready for pickup ({ready.length})</h2>
+          <section className="mt-8 rounded-3xl border-2 border-ready/50 bg-ready/5 p-4">
+            <h2 className="mb-4 font-display text-3xl font-extrabold uppercase tracking-wide text-ready-light">
+              Ready for pickup ({ready.length})
+            </h2>
             {renderGrid(ready)}
           </section>
         )}
@@ -180,10 +185,10 @@ function Ticket({ order, now, highlighted, onChanged, error, setError }) {
   const lateMs = Date.parse(order.created_at) - Date.parse(order.placed_at);
   const timerStyle =
     minutes >= LATE_MINUTES
-      ? "bg-red-600 text-white"
+      ? "bg-soldout text-white"
       : minutes >= WARN_MINUTES
-        ? "bg-yellow-400 text-slate-950"
-        : "bg-slate-700 text-white";
+        ? "bg-cooking text-ink"
+        : "bg-ink-3 text-paper";
 
   async function advance() {
     setSending(true);
@@ -208,42 +213,46 @@ function Ticket({ order, now, highlighted, onChanged, error, setError }) {
 
   return (
     <article
-      className={`flex flex-col rounded-2xl bg-slate-800 shadow-lg transition ${
-        highlighted ? "animate-pulse ring-4 ring-sky-400" : ""
+      className={`flex flex-col rounded-2xl border-l-[10px] bg-ink-2 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.6)] ${status.stripe} ${
+        highlighted ? "animate-ticket-new" : ""
       }`}
     >
-      <header className="flex items-start justify-between gap-3 border-b border-slate-700 p-4">
+      <header className="flex items-start justify-between gap-3 border-b border-dashed border-ink-3 p-4">
         <div className="min-w-0">
-          <p className="text-4xl font-black">{order.table_label}</p>
-          <p className="truncate text-lg text-slate-300">{order.server_name}</p>
+          <p className="font-display text-6xl font-black leading-none">{order.table_label}</p>
+          <p className="mt-1 truncate text-lg font-bold text-muted">{order.server_name}</p>
           {lateMs >= SENT_LATE_MS && (
-            <p className="mt-1 inline-block rounded bg-violet-500/25 px-2 py-0.5 text-sm font-bold text-violet-200">
+            <p className="mt-1 inline-block rounded-md border border-muted/50 px-2 py-0.5 text-sm font-bold text-paper">
               Sent late · arrived {Math.round(lateMs / 60000)} min after placing
             </p>
           )}
         </div>
         <div className="flex flex-col items-end gap-2">
-          <span className={`rounded-lg px-3 py-1 text-2xl font-bold tabular-nums ${timerStyle}`}>
+          <span className={`rounded-xl px-3 py-1 font-display text-4xl font-black leading-none tabular-nums ${timerStyle}`}>
             {formatElapsed(order.placed_at, now)}
           </span>
-          <span className={`rounded-full px-3 py-0.5 text-sm font-bold ${status.chip}`}>{status.label}</span>
+          <span className={`rounded-full px-3 py-0.5 text-sm font-bold uppercase tracking-wide ${status.chip}`}>
+            {status.label}
+          </span>
         </div>
       </header>
 
       <ul className="flex-1 space-y-4 p-4">
         {order.items.map((item) => (
           <li key={item.id}>
-            <p className="flex items-baseline gap-3 text-2xl font-bold">
-              <span className="min-w-10 rounded bg-white px-2 text-center text-slate-950">{item.quantity}</span>
+            <p className="flex items-baseline gap-3 text-[1.7rem] font-bold leading-tight">
+              <span className="min-w-11 rounded-lg bg-paper px-2 text-center font-display font-black text-ink">
+                {item.quantity}
+              </span>
               <span>{item.name}</span>
             </p>
             {item.modifiers.map((m) => (
-              <p key={m.id} className="ml-[3.25rem] text-xl font-bold uppercase text-amber-300">
+              <p key={m.id} className="ml-14 text-xl font-bold uppercase tracking-wide text-cooking">
                 → {m.name}
               </p>
             ))}
             {item.special_instructions && (
-              <p className="ml-[3.25rem] mt-1 rounded-lg bg-yellow-300 px-3 py-2 text-lg font-bold text-slate-950">
+              <p className="ml-14 mt-1 rounded-lg bg-note px-3 py-2 text-xl font-bold text-ink">
                 ⚠ {item.special_instructions}
               </p>
             )}
@@ -253,7 +262,7 @@ function Ticket({ order, now, highlighted, onChanged, error, setError }) {
 
       <footer className="p-4 pt-0">
         {error && error.updatedAt === order.updated_at && (
-          <p role="alert" className="mb-2 rounded-lg bg-red-900/60 p-2 font-semibold text-red-100">
+          <p role="alert" className="mb-2 rounded-lg bg-soldout/30 p-2 font-bold text-soldout-light">
             {error.message}
           </p>
         )}
@@ -261,12 +270,12 @@ function Ticket({ order, now, highlighted, onChanged, error, setError }) {
           <button
             onClick={advance}
             disabled={sending}
-            className={`min-h-16 w-full rounded-xl text-2xl font-black disabled:opacity-50 ${step.style}`}
+            className={`min-h-16 w-full rounded-xl font-display text-4xl font-black uppercase tracking-wide shadow-[0_3px_0_0_rgb(0_0_0/0.4)] disabled:opacity-50 ${step.style}`}
           >
             {sending ? "…" : step.label}
           </button>
         ) : (
-          <p className="flex min-h-16 items-center justify-center rounded-xl border-2 border-dashed border-emerald-500 text-xl font-bold text-emerald-300">
+          <p className="flex min-h-16 items-center justify-center rounded-xl border-2 border-dashed border-ready text-xl font-bold text-ready-light">
             Waiting for pickup
           </p>
         )}

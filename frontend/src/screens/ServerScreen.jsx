@@ -21,8 +21,8 @@ export default function ServerScreen() {
           <button
             key={name}
             onClick={() => choose(name)}
-            className={`min-h-20 rounded-2xl text-2xl font-bold shadow-sm active:scale-[0.98] ${
-              name === serverName ? "bg-slate-900 text-white" : "bg-white"
+            className={`min-h-20 rounded-2xl font-display text-4xl font-extrabold uppercase tracking-wide ${
+              name === serverName ? "bg-ink text-paper" : "border border-line bg-card active:bg-paper"
             }`}
           >
             {name}

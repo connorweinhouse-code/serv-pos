@@ -17,14 +17,14 @@ export default function ServerStatusBar() {
     <>
       <ConnectionBanner status={live.status} />
       {waiting.length > 0 && (
-        <div role="status" className="bg-amber-100 text-amber-950">
+        <div role="status" className="bg-cooking-soft text-cooking-strong">
           <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-3 py-1">
             <span className="font-bold">
               {waiting.length} order{waiting.length === 1 ? "" : "s"} waiting to send
             </span>
             <button
               onClick={flushOutbox}
-              className="min-h-11 rounded-lg px-3 font-semibold text-amber-900 underline underline-offset-2"
+              className="min-h-11 rounded-lg px-3 font-bold underline decoration-2 underline-offset-4"
             >
               Retry now
             </button>
@@ -32,14 +32,14 @@ export default function ServerStatusBar() {
         </div>
       )}
       {rejected.map((entry) => (
-        <div key={entry.order.id} role="alert" className="bg-red-100 text-red-900">
+        <div key={entry.order.id} role="alert" className="bg-soldout-soft text-soldout">
           <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-3 py-1">
-            <span className="font-semibold">
+            <span className="font-bold">
               {entry.tableLabel} order not accepted: {entry.error}
             </span>
             <button
               onClick={() => discardQueued(entry.order.id)}
-              className="min-h-11 shrink-0 rounded-lg px-3 font-semibold underline underline-offset-2"
+              className="min-h-11 shrink-0 rounded-lg px-3 font-bold underline decoration-2 underline-offset-4"
             >
               Discard
             </button>

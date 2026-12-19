@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import Layout from "../components/Layout.jsx";
-import { ErrorMessage, Loading, primaryClass } from "../components/ui.jsx";
+import { ErrorMessage, Loading, cardClass, chipClass, primaryClass } from "../components/ui.jsx";
 import { useOrder } from "../OrderContext.jsx";
 import { useMenu } from "../menuStore.js";
 import { countItems, formatPrice, orderTotalCents } from "../utils.js";
@@ -38,14 +38,12 @@ export default function MenuScreen() {
       {error && <ErrorMessage error={error} onRetry={retry} />}
       {menu && (
         <>
-          <div className="sticky top-16 z-10 -mx-4 -mt-4 mb-3 flex gap-2 overflow-x-auto bg-slate-100 px-4 py-3">
+          <div className="sticky top-[var(--header-h,4rem)] z-10 -mx-4 -mt-4 mb-3 flex gap-2 overflow-x-auto border-b border-line bg-paper px-4 py-3">
             {menu.map((group) => (
               <button
                 key={group.category}
                 onClick={() => setParams({ category: group.category }, { replace: true })}
-                className={`min-h-12 shrink-0 rounded-full px-5 text-base font-semibold shadow-sm ${
-                  group === current ? "bg-slate-900 text-white" : "bg-white text-slate-700"
-                }`}
+                className={chipClass(group === current)}
               >
                 {group.category}
               </button>
@@ -58,13 +56,21 @@ export default function MenuScreen() {
                 <button
                   disabled={!item.available}
                   onClick={() => navigate(`/server/menu/item/${item.id}`)}
-                  className="flex min-h-16 w-full items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-left shadow-sm active:bg-slate-50 disabled:opacity-50"
+                  className={`flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-paper disabled:bg-paper disabled:shadow-none ${cardClass}`}
                 >
                   <span>
-                    <span className="block text-lg font-semibold">{item.name}</span>
-                    {!item.available && <span className="text-sm font-semibold text-red-700">Sold out</span>}
+                    <span className={`block text-lg font-bold ${item.available ? "" : "text-ink-soft line-through"}`}>
+                      {item.name}
+                    </span>
+                    {!item.available && (
+                      <span className="mt-1 inline-block rounded-full bg-soldout px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-white">
+                        Sold out
+                      </span>
+                    )}
                   </span>
-                  <span className="text-lg font-semibold tabular-nums">{formatPrice(item.price_cents)}</span>
+                  <span className={`text-lg font-bold tabular-nums ${item.available ? "" : "text-ink-soft"}`}>
+                    {formatPrice(item.price_cents)}
+                  </span>
                 </button>
               </li>
             ))}
@@ -74,7 +80,7 @@ export default function MenuScreen() {
 
       {notice && (
         <div className="pointer-events-none fixed inset-x-0 bottom-28 z-30 flex justify-center px-4">
-          <div role="status" className="rounded-full bg-slate-900 px-5 py-3 text-base font-semibold text-white shadow-lg">
+          <div role="status" className="animate-rise rounded-full bg-ink px-5 py-3 text-base font-bold text-paper shadow-lg">
             ✓ {notice}
           </div>
         </div>

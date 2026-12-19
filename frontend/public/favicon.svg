@@ -1,5 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="12" fill="#0f172a"/>
-  <circle cx="32" cy="32" r="25" fill="#fbbf24"/>
-  <text x="32" y="43" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="32" fill="#0f172a">S</text>
+  <!-- Serv mark: a serving cloche. Ink background, cream dome, paprika plate and knob. -->
+  <rect width="64" height="64" rx="14" fill="#1b1714"/>
+  <path d="M13.25 41.4 A18.75 18.75 0 0 1 50.75 41.4 Z" fill="#f5efe4"/>
+  <path d="M22.4 33.6 A13.5 13.5 0 0 1 27.2 28.3" fill="none" stroke="#1b1714" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="8.25" y="42.15" width="47.5" height="4.5" rx="2.25" fill="#e8532a"/>
+  <circle cx="32" cy="20.4" r="3" fill="#e8532a"/>
 </svg>

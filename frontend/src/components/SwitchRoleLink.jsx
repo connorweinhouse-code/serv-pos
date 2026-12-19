@@ -3,7 +3,7 @@ import { clearRole } from "../role.js";
 
 // Small "Switch role" link shown on the server and kitchen views: it forgets this
 // device's role and goes back to the home screen. `className` sets its color.
-export default function SwitchRoleLink({ className = "text-sky-700" }) {
+export default function SwitchRoleLink({ className = "text-ink-soft" }) {
   const navigate = useNavigate();
 
   function switchRole() {
@@ -14,7 +14,7 @@ export default function SwitchRoleLink({ className = "text-sky-700" }) {
   return (
     <button
       onClick={switchRole}
-      className={`min-h-11 px-2 text-sm font-semibold underline underline-offset-2 ${className}`}
+      className={`min-h-11 px-2 text-sm font-bold underline decoration-2 underline-offset-4 ${className}`}
     >
       Switch role
     </button>
