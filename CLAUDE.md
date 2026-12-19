@@ -45,7 +45,7 @@ The manager's "Menu" tab (`/manager?tab=menu`, `components/MenuEditor.jsx`; shar
 
 ## Seats
 
-Each order item has an optional `seat` (1 to the table's `seats`, which the manager can change; `null` = shared, e.g. an appetizer). `POST /api/orders` rejects a seat above the table's seat count with 422. Items from before seats existed are `null`. `frontend/src/seats.js` (`groupBySeat`, `seatLabel`) groups items for Review (Seat 1, Seat 2, Shared) and kitchen tickets (S1, S2, Shared); an order where no item has a seat is shown without seat headings. The item screen starts on the seat picked for the previous item (`draft.lastSeat`).
+Each order item has an optional `seat` (1 to the table's `seats`, which the manager can change; `null` = shared, e.g. an appetizer). `POST /api/orders` rejects a seat above the table's seat count with 422. Items from before seats existed are `null`. `frontend/src/seats.js` (`groupBySeat`, `seatLabel`) groups items for Review (Seat 1, Seat 2, Shared; an order where no item has a seat is shown without seat headings). Kitchen tickets instead combine by menu item (`combineForKitchen`): one line per dish with the total quantity and a small muted seat tag for plain portions (`formatSeats`, e.g. "S1, S3"); portions with options or a note are merged when identical and shown under the dish with their own count and a clearly visible seat tag. The item screen starts on the seat picked for the previous item (`draft.lastSeat`).
 
 ## Order queries
 

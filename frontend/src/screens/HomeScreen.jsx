@@ -42,7 +42,7 @@ export default function HomeScreen() {
           className="flex min-h-20 flex-col items-center justify-center rounded-3xl border-2 border-ink-3 text-paper active:bg-ink-2"
         >
           <span className="font-display text-3xl font-extrabold uppercase tracking-wide">Manager</span>
-          <span className="text-sm text-muted">Edit servers and tables</span>
+          <span className="text-sm text-muted">Edit servers, tables, and menu</span>
         </button>
       </div>
     </div>
