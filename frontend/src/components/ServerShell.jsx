@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Outlet, useNavigate } from "react-router";
+import { useServers } from "../listStore.js";
 import { useOrder } from "../OrderContext.jsx";
 import { useLiveOrders } from "../useLiveOrders.js";
 
@@ -12,6 +13,13 @@ export default function ServerShell() {
   const [alertIds, setAlertIds] = useState([]);
   // Goes up by one on every live change, so screens like History know to reload.
   const [changeCount, setChangeCount] = useState(0);
+
+  // If the manager renames or removes this server's name, ask them to pick again,
+  // so new orders aren't sent under a name that's no longer on the list.
+  const { data: servers } = useServers();
+  useEffect(() => {
+    if (servers && !servers.some((s) => s.name === serverName)) navigate("/server/name", { replace: true });
+  }, [servers, serverName, navigate]);
 
   const live = useLiveOrders({
     onMessage: ({ type, order }) => {

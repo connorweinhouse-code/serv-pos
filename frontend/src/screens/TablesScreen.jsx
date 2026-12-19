@@ -1,16 +1,15 @@
 import { Link, useNavigate } from "react-router";
-import { getTables } from "../api.js";
 import Layout, { HeaderLink } from "../components/Layout.jsx";
 import SwitchRoleLink from "../components/SwitchRoleLink.jsx";
 import { ErrorMessage, Loading, cardClass } from "../components/ui.jsx";
 import { useOrder } from "../OrderContext.jsx";
-import { useAsync } from "../useAsync.js";
+import { useTables } from "../listStore.js";
 import { countItems } from "../utils.js";
 
 export default function TablesScreen() {
   const { serverName, draft, startOrder } = useOrder();
   const navigate = useNavigate();
-  const { data: tables, loading, error, retry } = useAsync(getTables);
+  const { data: tables, loading, error, retry } = useTables(); // live: the manager can change tables
   const itemCount = draft ? countItems(draft.lines) : 0;
 
   function pick(table) {

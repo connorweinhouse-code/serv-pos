@@ -1,8 +1,8 @@
-// Remembers which role this device was set up as ("server" or "kitchen"),
+// Remembers which role this device was set up as ("server", "kitchen" or "manager"),
 // so opening the app goes straight to that view next time.
 
 const ROLE_KEY = "servpos.role";
-const ROLE_PATHS = { server: "/server", kitchen: "/kitchen" };
+const ROLE_PATHS = { server: "/server", kitchen: "/kitchen", manager: "/manager" };
 
 export function getRolePath() {
   return ROLE_PATHS[localStorage.getItem(ROLE_KEY)] ?? null;

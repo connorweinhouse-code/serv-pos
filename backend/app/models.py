@@ -37,6 +37,18 @@ class DiningTable(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     label: str = Field(unique=True)
     seats: int
+    # The manager "removes" a table by hiding it, not deleting it: past orders
+    # still point at it and keep showing its name.
+    removed: bool = False
+
+
+class Server(SQLModel, table=True):
+    """A server name the server app offers on its "Who's working?" screen."""
+
+    __tablename__ = "servers"
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(unique=True)
 
 
 class MenuItem(SQLModel, table=True):

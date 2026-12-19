@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getActiveOrders } from "./api.js";
 import { applyMenuItem, refreshMenu } from "./menuStore.js";
+import { refreshLists, setServers, setTables } from "./listStore.js";
 
 // Live list of active orders, shared by the kitchen display and the server app.
 //
@@ -17,6 +18,7 @@ import { applyMenuItem, refreshMenu } from "./menuStore.js";
 //
 // It also passes menu changes (an item 86'd or back) to menuStore, and re-downloads
 // the menu after each reload, in case a change was missed while disconnected.
+// Same for the manager's changes to tables and server names (listStore).
 //
 // `status` is "live", "reconnecting" or "offline" (the device has no network).
 // onMessage(msg) is called for every change that was applied, so a screen can
@@ -71,6 +73,8 @@ export function useLiveOrders({ onMessage } = {}) {
 
     function handle(msg) {
       if (msg?.type === "menu_item_updated" && msg.item) applyMenuItem(msg.item);
+      else if (msg?.type === "tables_updated" && msg.tables) setTables(msg.tables);
+      else if (msg?.type === "servers_updated" && msg.servers) setServers(msg.servers);
       else if (msg?.order && applyOrder(msg.order)) onMessageRef.current?.(msg);
     }
 
@@ -103,6 +107,7 @@ export function useLiveOrders({ onMessage } = {}) {
         if (stopped || socket !== ws) return false;
         applySnapshot(snapshot);
         refreshMenu();
+        refreshLists();
         return true;
       } finally {
         if (socket === ws) {

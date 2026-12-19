@@ -20,6 +20,23 @@ NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 
 # ---- Requests ----
 
+ShortName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+SeatCount = Annotated[int, Field(ge=1, le=30)]
+
+
+class ServerWrite(BaseModel):
+    name: ShortName
+
+
+class TableCreate(BaseModel):
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10)]
+    seats: SeatCount
+
+
+class TableUpdate(BaseModel):
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10)] | None = None
+    seats: SeatCount | None = None
+
 class OrderItemCreate(BaseModel):
     menu_item_id: int
     quantity: int = Field(ge=1)
@@ -50,6 +67,13 @@ class MenuItemUpdate(BaseModel):
 
 
 # ---- Responses ----
+
+class ServerRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
 
 class TableRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)

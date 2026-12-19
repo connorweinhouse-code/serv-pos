@@ -6,6 +6,7 @@ from app.db import engine, init_db
 from app.models import DiningTable, MenuItem, ModifierOption
 
 TABLE_SEATS = [2, 2, 4, 4, 4, 4, 6, 6, 2, 4, 8, 4]  # T1..T12
+SERVER_NAMES = ["Ana", "Ben", "Cara", "Dev"]  # added by init_db when the servers table is created
 
 # category -> [(name, price_cents, [(modifier name, price_cents), ...])]
 MENU = {

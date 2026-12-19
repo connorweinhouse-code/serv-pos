@@ -4,7 +4,8 @@ import ServerStatusBar from "./ServerStatusBar.jsx";
 
 // The frame around every screen: dark header on top, page content, optional bar pinned to the bottom.
 // `back` can be a path ("/server/tables") or a function to run.
-export default function Layout({ title, subtitle, back, action, footer, children }) {
+// `banner` is shown under the header (e.g. the connection strip on screens outside the server app).
+export default function Layout({ title, subtitle, back, action, banner, footer, children }) {
   const navigate = useNavigate();
   const headerRef = useRef(null);
 
@@ -48,6 +49,7 @@ export default function Layout({ title, subtitle, back, action, footer, children
           {action}
         </div>
         <ServerStatusBar />
+        {banner}
       </header>
 
       <main className={`mx-auto w-full max-w-xl flex-1 animate-rise p-4 ${footer ? "pb-36" : ""}`}>{children}</main>

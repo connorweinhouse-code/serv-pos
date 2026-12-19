@@ -38,7 +38,7 @@ function errorMessage(data, status) {
   return `Something went wrong (error ${status}).`;
 }
 
-// Tables and the menu rarely change. Each is downloaded once per app session and
+// Tables, server names and the menu rarely change. Each is downloaded once per app session and
 // a copy is saved on the device, so a server can keep taking orders offline:
 // if the server can't be reached, the last saved copy is used instead.
 const sessionCache = new Map(); // path -> promise of the data
@@ -67,8 +67,23 @@ function getRarelyChanging(path, { fresh = false } = {}) {
   return sessionCache.get(path);
 }
 
-export function getTables() {
-  return getRarelyChanging("/api/tables");
+// Pass { fresh: true } to re-download (e.g. after reconnecting, in case the manager changed them).
+export function getTables(options) {
+  return getRarelyChanging("/api/tables", options);
+}
+
+export function getServers(options) {
+  return getRarelyChanging("/api/servers", options);
+}
+
+// Replace the saved offline copy of a list after a live change.
+export function saveCopy(path, data) {
+  sessionCache.set(path, Promise.resolve(data));
+  try {
+    localStorage.setItem(`servpos.cache:${path}`, JSON.stringify(data));
+  } catch {
+    // storage full or blocked: only the offline copy is affected
+  }
 }
 
 // Pass { fresh: true } to re-download (e.g. after reconnecting, in case items were 86'd).
@@ -78,16 +93,40 @@ export function getMenu(options) {
 
 // Keep the saved offline copy of the menu up to date after a live change.
 export function saveMenuCopy(menu) {
-  try {
-    localStorage.setItem("servpos.cache:/api/menu", JSON.stringify(menu));
-  } catch {
-    // storage full or blocked: only the offline copy is affected
-  }
+  saveCopy("/api/menu", menu);
 }
 
 // The kitchen's "86" switch: available=false marks the item sold out.
 export function setMenuItemAvailable(itemId, available) {
   return request(`/api/menu/${itemId}`, { method: "PATCH", body: JSON.stringify({ available }) });
+}
+
+// ---- Manager: server names and tables ----
+
+export function addServer(name) {
+  return request("/api/servers", { method: "POST", body: JSON.stringify({ name }) });
+}
+
+export function renameServer(id, name) {
+  return request(`/api/servers/${id}`, { method: "PATCH", body: JSON.stringify({ name }) });
+}
+
+export function removeServer(id) {
+  return request(`/api/servers/${id}`, { method: "DELETE" });
+}
+
+export function addTable(label, seats) {
+  return request("/api/tables", { method: "POST", body: JSON.stringify({ label, seats }) });
+}
+
+// changes = { label?, seats? }
+export function updateTable(id, changes) {
+  return request(`/api/tables/${id}`, { method: "PATCH", body: JSON.stringify(changes) });
+}
+
+// Refused (409) while the table has active orders; the error says why.
+export function removeTable(id) {
+  return request(`/api/tables/${id}`, { method: "DELETE" });
 }
 
 export function createOrder(order) {

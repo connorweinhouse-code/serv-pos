@@ -4,6 +4,7 @@ import Layout from "../components/Layout.jsx";
 import { ErrorMessage, Loading, PrimaryButton, StepButton, cardClass } from "../components/ui.jsx";
 import { useOrder } from "../OrderContext.jsx";
 import { useMenu } from "../menuStore.js";
+import { useTables } from "../listStore.js";
 import { formatPrice } from "../utils.js";
 import { seatLabel } from "../seats.js";
 
@@ -13,6 +14,7 @@ export default function ItemScreen() {
   const navigate = useNavigate();
   const location = useLocation();
   const { data: menu, loading, error, retry } = useMenu();
+  const { data: tables } = useTables();
 
   const [quantity, setQuantity] = useState(1);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -66,8 +68,9 @@ export default function ItemScreen() {
     </PrimaryButton>
   );
 
-  // Seats come from the table; an order started before seats existed falls back to 4.
-  const seatCount = draft.table.seats ?? 4;
+  // Seats come from the table (live, in case the manager just changed them); an
+  // order started before seats existed falls back to 4.
+  const seatCount = tables?.find((t) => t.id === draft.table.id)?.seats ?? draft.table.seats ?? 4;
   const seatChoices = [...Array.from({ length: seatCount }, (_, i) => i + 1), null];
 
   return (

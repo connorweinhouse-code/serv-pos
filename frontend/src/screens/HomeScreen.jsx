@@ -37,6 +37,13 @@ export default function HomeScreen() {
           <span className="font-display text-5xl font-extrabold uppercase tracking-wide">Kitchen display</span>
           <span className="text-base text-muted">Show tickets on this screen</span>
         </button>
+        <button
+          onClick={() => choose("manager", "/manager")}
+          className="flex min-h-20 flex-col items-center justify-center rounded-3xl border-2 border-ink-3 text-paper active:bg-ink-2"
+        >
+          <span className="font-display text-3xl font-extrabold uppercase tracking-wide">Manager</span>
+          <span className="text-sm text-muted">Edit servers and tables</span>
+        </button>
       </div>
     </div>
   );

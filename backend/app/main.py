@@ -33,6 +33,7 @@ from app.models import (
     OrderEvent,
     OrderItem,
     OrderStatus,
+    Server,
     utcnow,
 )
 from app.realtime import manager
@@ -45,8 +46,12 @@ from app.schemas import (
     OrderCreate,
     OrderItemRead,
     OrderRead,
+    ServerRead,
+    ServerWrite,
     StatusUpdate,
+    TableCreate,
     TableRead,
+    TableUpdate,
 )
 
 
@@ -127,9 +132,146 @@ def health():
     return {"status": "ok"}
 
 
+# ---- Tables and server names (the manager view) ----
+# Every change sends the whole new list to all devices: the lists are short, and
+# a device that applies a full list can't end up with a half-updated one.
+
+
+def current_tables(session: Session) -> list[TableRead]:
+    statement = select(DiningTable).where(DiningTable.removed == False).order_by(DiningTable.id)  # noqa: E712
+    return [TableRead.model_validate(t) for t in session.exec(statement).all()]
+
+
+def current_servers(session: Session) -> list[ServerRead]:
+    statement = select(Server).order_by(Server.id)
+    return [ServerRead.model_validate(s) for s in session.exec(statement).all()]
+
+
+def announce_tables(session: Session, background_tasks: BackgroundTasks) -> None:
+    tables = [t.model_dump() for t in current_tables(session)]
+    background_tasks.add_task(manager.broadcast, {"type": "tables_updated", "tables": tables})
+
+
+def announce_servers(session: Session, background_tasks: BackgroundTasks) -> None:
+    servers = [s.model_dump() for s in current_servers(session)]
+    background_tasks.add_task(manager.broadcast, {"type": "servers_updated", "servers": servers})
+
+
+def check_table_label(session: Session, label: str, table_id: int | None = None) -> DiningTable | None:
+    """409 if a visible table already has this label. Returns a removed table with it, if any."""
+    for table in session.exec(select(DiningTable)).all():
+        if table.id != table_id and table.label.lower() == label.lower():
+            if not table.removed:
+                raise HTTPException(409, f"There is already a table called {table.label}")
+            return table
+    return None
+
+
 @app.get("/api/tables", response_model=list[TableRead])
 def list_tables(session: SessionDep):
-    return session.exec(select(DiningTable).order_by(DiningTable.id)).all()
+    return current_tables(session)
+
+
+@app.post("/api/tables", response_model=TableRead, status_code=201)
+def add_table(payload: TableCreate, background_tasks: BackgroundTasks, session: SessionDep):
+    old = check_table_label(session, payload.label)
+    if old is not None:
+        # Re-adding a removed table's name brings that table back, so its old
+        # orders and the new ones stay together.
+        table = old
+        table.removed = False
+        table.seats = payload.seats
+    else:
+        table = DiningTable(label=payload.label, seats=payload.seats)
+    session.add(table)
+    session.commit()
+    session.refresh(table)
+    announce_tables(session, background_tasks)
+    return table
+
+
+@app.patch("/api/tables/{table_id}", response_model=TableRead)
+def edit_table(table_id: int, payload: TableUpdate, background_tasks: BackgroundTasks, session: SessionDep):
+    table = session.get(DiningTable, table_id)
+    if table is None or table.removed:
+        raise HTTPException(404, "Table not found")
+    if payload.label is not None and payload.label != table.label:
+        if check_table_label(session, payload.label, table_id) is not None:
+            raise HTTPException(409, f"{payload.label} is the name of a removed table; add it back instead")
+        table.label = payload.label
+    if payload.seats is not None:
+        table.seats = payload.seats
+    session.add(table)
+    session.commit()
+    session.refresh(table)
+    announce_tables(session, background_tasks)
+    return table
+
+
+@app.delete("/api/tables/{table_id}", status_code=204)
+def remove_table(table_id: int, background_tasks: BackgroundTasks, session: SessionDep):
+    table = session.get(DiningTable, table_id)
+    if table is None or table.removed:
+        raise HTTPException(404, "Table not found")
+    active = session.exec(
+        select(Order).where(Order.table_id == table_id, col(Order.status).in_(ACTIVE_STATUSES))
+    ).all()
+    if active:
+        orders, them = ("order", "it") if len(active) == 1 else ("orders", "them")
+        raise HTTPException(409, f"{table.label} has {len(active)} active {orders}. Serve or cancel {them} first.")
+    table.removed = True
+    session.add(table)
+    session.commit()
+    announce_tables(session, background_tasks)
+    return Response(status_code=204)
+
+
+def check_server_name(session: Session, name: str, server_id: int | None = None) -> None:
+    for server in session.exec(select(Server)).all():
+        if server.id != server_id and server.name.lower() == name.lower():
+            raise HTTPException(409, f"{server.name} is already on the list")
+
+
+@app.get("/api/servers", response_model=list[ServerRead])
+def list_servers(session: SessionDep):
+    return current_servers(session)
+
+
+@app.post("/api/servers", response_model=ServerRead, status_code=201)
+def add_server(payload: ServerWrite, background_tasks: BackgroundTasks, session: SessionDep):
+    check_server_name(session, payload.name)
+    server = Server(name=payload.name)
+    session.add(server)
+    session.commit()
+    session.refresh(server)
+    announce_servers(session, background_tasks)
+    return server
+
+
+@app.patch("/api/servers/{server_id}", response_model=ServerRead)
+def rename_server(server_id: int, payload: ServerWrite, background_tasks: BackgroundTasks, session: SessionDep):
+    server = session.get(Server, server_id)
+    if server is None:
+        raise HTTPException(404, "Server not found")
+    check_server_name(session, payload.name, server_id)
+    # Past orders keep the name they were sent under (orders store the name itself).
+    server.name = payload.name
+    session.add(server)
+    session.commit()
+    session.refresh(server)
+    announce_servers(session, background_tasks)
+    return server
+
+
+@app.delete("/api/servers/{server_id}", status_code=204)
+def remove_server(server_id: int, background_tasks: BackgroundTasks, session: SessionDep):
+    server = session.get(Server, server_id)
+    if server is None:
+        raise HTTPException(404, "Server not found")
+    session.delete(server)
+    session.commit()
+    announce_servers(session, background_tasks)
+    return Response(status_code=204)
 
 
 @app.get("/api/menu", response_model=list[MenuCategory])
@@ -177,6 +319,8 @@ def create_order(
     table = session.get(DiningTable, payload.table_id)
     if table is None:
         raise HTTPException(422, f"Table {payload.table_id} does not exist")
+    if table.removed:
+        raise HTTPException(422, f"{table.label} has been removed by the manager")
 
     menu_ids = {item.menu_item_id for item in payload.items}
     menu_items = {

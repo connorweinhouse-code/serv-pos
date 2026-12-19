@@ -39,8 +39,17 @@ def init_db() -> None:
     # Importing models registers the tables on SQLModel.metadata.
     from app import models  # noqa: F401
 
+    new_servers_table = not inspect(engine).has_table("servers")
     SQLModel.metadata.create_all(engine)
     _upgrade_existing_tables()
+    if new_servers_table:
+        # Only when the table is first made, so a manager who removes everyone
+        # doesn't get the starting names back on the next restart.
+        from app.seed import SERVER_NAMES
+
+        with Session(engine) as session:
+            session.add_all(models.Server(name=name) for name in SERVER_NAMES)
+            session.commit()
 
 
 def _upgrade_existing_tables() -> None:
@@ -57,6 +66,10 @@ def _upgrade_existing_tables() -> None:
         with engine.begin() as conn:
             # Existing items get NULL, which every screen shows as "no seat".
             conn.execute(text("ALTER TABLE order_items ADD COLUMN seat INTEGER"))
+    table_columns = {c["name"] for c in inspect(engine).get_columns("dining_tables")}
+    if "removed" not in table_columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE dining_tables ADD COLUMN removed BOOLEAN NOT NULL DEFAULT FALSE"))
 
 
 def get_session():

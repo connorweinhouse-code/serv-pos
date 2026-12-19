@@ -10,6 +10,7 @@ import MyOrdersScreen from "./screens/MyOrdersScreen.jsx";
 import HistoryScreen from "./screens/HistoryScreen.jsx";
 import KitchenScreen from "./screens/KitchenScreen.jsx";
 import HomeScreen from "./screens/HomeScreen.jsx";
+import ManagerScreen from "./screens/ManagerScreen.jsx";
 
 // Every server screen except "pick your name" needs to know who the server is.
 function RequireServer({ children }) {
@@ -22,6 +23,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<HomeScreen />} />
       <Route path="/kitchen" element={<KitchenScreen />} />
+      <Route path="/manager" element={<ManagerScreen />} />
 
       {/* The server app lives under /server. */}
       <Route path="/server">
