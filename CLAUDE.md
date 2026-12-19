@@ -1,10 +1,29 @@
 # serv-pos
 
-A lightweight restaurant point-of-sale (POS) system, built as a take-home project.
+A lightweight restaurant point-of-sale (POS) system, built as a take-home project for Serv (a restaurant POS company).
 
 - **Servers** take orders on a mobile PWA (progressive web app).
 - **The kitchen** sees tickets on a real-time web dashboard.
 - **Status changes** made in the kitchen sync back to the server's phone.
+- **A manager** edits servers, tables and the menu.
+
+## Project status
+
+- Deployed on Render (see Deploy) and pushed to GitHub (`origin`, branch `main`).
+- **Built:** server phone app (PWA) with seat numbers; kitchen display with real-time WebSocket sync and tickets grouped by dish with small seat tags; the server's order history (Active / History tabs) and the kitchen's "Recently completed" panel with Recall; 86 / sold-out switch; role chooser; manager view (servers, tables, seats, menu editing with archiving instead of deleting, prices copied onto orders); connection banners; offline outbox; idempotent order creation; forward-only statuses; automatic app updates.
+- **Not there yet:** no README (the user is writing it themselves; Claude fact-checks it and adds the mechanical sections such as setup, API and deploy) and no automated tests.
+- **Next sessions:** (1) walk the user through the codebase and quiz them for their Serv interview, without changing code; (2) the README work above.
+
+## Key design decisions (and why)
+
+- **Client-made UUID order ids + idempotent create:** a phone can safely retry a send (offline outbox, flaky Wi-Fi) without making a duplicate ticket.
+- **Forward-only statuses, 409 on anything else, every change logged in `order_events`:** two kitchen screens or a stale phone can't move a ticket backward by accident; Recall is the one deliberate exception.
+- **Server sets every timestamp; `placed_ms_ago` is a duration:** phone clocks can be wrong.
+- **Archive, never delete; hide removed tables:** past orders keep pointing at real rows.
+- **Prices copied onto order items:** editing the menu never changes what a past order cost.
+- **Kitchen tickets grouped by dish:** the cook sees "3× Burger" once, with seat tags kept small because seats matter to the server, not the cook.
+- **One process with in-memory broadcast:** enough for one restaurant on the free plan; scaling out would need Redis pub/sub.
+- **Offline-first server app:** menu and tables cached, unsent orders queued in an outbox, so a dead zone in the dining room doesn't stop service.
 
 ## Stack (decided — do not change without asking)
 
@@ -18,8 +37,10 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 
 - One component per screen in `frontend/src/screens/`; shared pieces in `frontend/src/components/`.
 - All back-end calls go through `frontend/src/api.js`. Tables and menu are fetched once per session and saved to localStorage (`servpos.cache:<path>`); offline, the saved copy is used so orders can still be taken.
-- The server's name and the unsent order (including its id) live in `OrderContext.jsx` and are saved to localStorage.
-- Routes: `/` is the home screen (pick Server, Kitchen display or Manager; the choice is saved in localStorage as `servpos.role` and skips the home screen next time), the server app lives under `/server/...`, the kitchen at `/kitchen` and the manager at `/manager`. Every view has a "Switch role" link that clears the saved role.
+- The server's name and the unsent order (including its id) live in `OrderContext.jsx` and are saved to localStorage (`servpos.serverName`, `servpos.draftOrder`; queued orders in `servpos.outbox`).
+- Routes: `/` is the home screen (pick Server, Kitchen display or Manager; the choice is saved in localStorage as `servpos.role` by `role.js` and skips the home screen next time), the kitchen at `/kitchen` and the manager at `/manager`. Every view has a "Switch role" link (`components/SwitchRoleLink.jsx`) that clears the saved role.
+- Server app routes: `/server/name` ("Who's working?", `ServerScreen`), then inside `ServerShell`: `/server/tables`, `/server/menu`, `/server/menu/item/:itemId`, `/server/order` (Review), `/server/my-orders` (active orders) and `/server/history` (today's orders, every status, filterable by table). `components/OrdersTabs.jsx` switches between the last two, and `components/ServerStatusBar.jsx` shows the connection banner and outbox lines on every server screen.
+- Kitchen side panels: `components/AvailabilityDrawer.jsx` (86) and `components/CompletedDrawer.jsx` (last 10 ready/served orders, each with Recall).
 - Mobile-first: tap targets at least 44px, minimal taps, readable at a glance.
 - **Design tokens** live in `@theme` in `frontend/src/index.css`: dominant tone `ink`/`paper`/`card`/`line`, one accent (`accent`, paprika), status colors `new`, `cooking`, `ready`, `soldout` (also offline and errors) and `note` (special instructions). Use these utilities (`bg-ink`, `text-accent`, `border-line`, ...) instead of Tailwind's default palette. Fonts are bundled locally (works offline): `font-display` (Big Shoulders Display) for headings, table numbers and timers, and Atkinson Hyperlegible as the body font.
 - Shared styles: `components/ui.jsx` (`primaryClass`, `secondaryClass`, `cardClass`, `alertClass`, `chipClass`, buttons), `orderStatus.js` (`STATUS` for the server app, `KITCHEN_STATUS` for the kitchen), `components/Drawer.jsx` (kitchen side panels).
