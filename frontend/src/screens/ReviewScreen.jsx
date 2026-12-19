@@ -6,6 +6,7 @@ import { PrimaryButton, StepButton, alertClass, cardClass, primaryClass, seconda
 import { useMenu } from "../menuStore.js";
 import { useOrder } from "../OrderContext.jsx";
 import { formatPrice, lineTotalCents, orderTotalCents } from "../utils.js";
+import { groupBySeat, seatLabel } from "../seats.js";
 
 export default function ReviewScreen() {
   const { serverName, draft, changeQuantity, removeLine, clearDraft, queueOrder, outbox } = useOrder();
@@ -80,6 +81,7 @@ export default function ReviewScreen() {
         quantity: line.quantity,
         special_instructions: line.notes || null,
         modifier_option_ids: line.modifiers.map((m) => m.id),
+        seat: line.seat ?? null,
       })),
     };
     try {
@@ -144,60 +146,74 @@ export default function ReviewScreen() {
           </Link>
         </div>
       ) : (
-        <ul className="grid gap-3">
-          {lines.map((line) => (
-            <li
-              key={line.key}
-              className={`p-4 ${
-                soldOutIds.has(line.menuItemId)
-                  ? "rounded-2xl border border-soldout bg-soldout-soft ring-2 ring-soldout"
-                  : cardClass
-              }`}
-            >
-              {soldOutIds.has(line.menuItemId) && (
-                <p className="mb-2 inline-block rounded-full bg-soldout px-3 py-0.5 text-sm font-bold uppercase tracking-wide text-white">
-                  Sold out: remove this item
-                </p>
+        <div className="grid gap-5">
+          {groupBySeat(lines, (line) => line.seat).map((group) => (
+            <section key={group.seat ?? "shared"}>
+              {group.seat !== undefined && (
+                <h2 className="mb-2 flex items-baseline gap-2 px-1">
+                  <span className="font-display text-2xl font-black uppercase">{seatLabel(group.seat)}</span>
+                  <span className="text-sm font-bold text-ink-soft">
+                    {formatPrice(orderTotalCents(group.items))}
+                  </span>
+                </h2>
               )}
-              <div className="flex justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-lg font-bold">{line.name}</p>
-                  {line.modifiers.length > 0 && (
-                    <p className="font-bold text-accent-strong">{line.modifiers.map((m) => m.name).join(", ")}</p>
-                  )}
-                  {line.notes && (
-                    <p className="mt-1 inline-block rounded-lg bg-note px-2 py-0.5 font-bold text-ink">“{line.notes}”</p>
-                  )}
-                </div>
-                <p className="text-lg font-bold tabular-nums">{formatPrice(lineTotalCents(line))}</p>
-              </div>
-              <div className="mt-3 flex items-center gap-3">
-                <StepButton
-                  label="Less"
-                  onClick={() => changeQuantity(line.key, -1)}
-                  disabled={sending || line.quantity <= 1}
-                >
-                  −
-                </StepButton>
-                <span className="w-10 text-center font-display text-4xl font-black tabular-nums">{line.quantity}</span>
-                <StepButton
-                  label="More"
-                  onClick={() => changeQuantity(line.key, 1)}
-                  disabled={sending || line.quantity >= 99}
-                >
-                  +
-                </StepButton>
-                <button
-                  onClick={() => removeLine(line.key)}
-                  disabled={sending}
-                  className="ml-auto min-h-12 rounded-xl px-4 font-bold text-soldout active:bg-soldout-soft disabled:opacity-40"
-                >
-                  Remove
-                </button>
-              </div>
-            </li>
+              <ul className="grid gap-3">
+                {group.items.map((line) => (
+                  <li
+                    key={line.key}
+                    className={`p-4 ${
+                      soldOutIds.has(line.menuItemId)
+                        ? "rounded-2xl border border-soldout bg-soldout-soft ring-2 ring-soldout"
+                        : cardClass
+                    }`}
+                  >
+                    {soldOutIds.has(line.menuItemId) && (
+                      <p className="mb-2 inline-block rounded-full bg-soldout px-3 py-0.5 text-sm font-bold uppercase tracking-wide text-white">
+                        Sold out: remove this item
+                      </p>
+                    )}
+                    <div className="flex justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-lg font-bold">{line.name}</p>
+                        {line.modifiers.length > 0 && (
+                          <p className="font-bold text-accent-strong">{line.modifiers.map((m) => m.name).join(", ")}</p>
+                        )}
+                        {line.notes && (
+                          <p className="mt-1 inline-block rounded-lg bg-note px-2 py-0.5 font-bold text-ink">“{line.notes}”</p>
+                        )}
+                      </div>
+                      <p className="text-lg font-bold tabular-nums">{formatPrice(lineTotalCents(line))}</p>
+                    </div>
+                    <div className="mt-3 flex items-center gap-3">
+                      <StepButton
+                        label="Less"
+                        onClick={() => changeQuantity(line.key, -1)}
+                        disabled={sending || line.quantity <= 1}
+                      >
+                        −
+                      </StepButton>
+                      <span className="w-10 text-center font-display text-4xl font-black tabular-nums">{line.quantity}</span>
+                      <StepButton
+                        label="More"
+                        onClick={() => changeQuantity(line.key, 1)}
+                        disabled={sending || line.quantity >= 99}
+                      >
+                        +
+                      </StepButton>
+                      <button
+                        onClick={() => removeLine(line.key)}
+                        disabled={sending}
+                        className="ml-auto min-h-12 rounded-xl px-4 font-bold text-soldout active:bg-soldout-soft disabled:opacity-40"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
 
       {lines.length > 0 && (

@@ -25,6 +25,7 @@ class OrderItemCreate(BaseModel):
     quantity: int = Field(ge=1)
     special_instructions: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
     modifier_option_ids: list[int] = []
+    seat: int | None = Field(default=None, ge=1)  # None = shared
 
 
 class OrderCreate(BaseModel):
@@ -87,6 +88,7 @@ class OrderItemRead(BaseModel):
     name: str
     quantity: int
     special_instructions: str | None
+    seat: int | None
     modifiers: list[ModifierRead]
 
 

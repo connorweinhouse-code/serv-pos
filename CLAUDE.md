@@ -28,6 +28,10 @@ A lightweight restaurant point-of-sale (POS) system, built as a take-home projec
 
 `PATCH /api/menu/{id}` with `{"available": bool}` marks an item sold out or back. The kitchen's "Menu availability" panel (`components/AvailabilityDrawer.jsx`) calls it. On the front end the menu lives in `frontend/src/menuStore.js` (one shared copy; `useMenu()` for screens). `useLiveOrders` applies `menu_item_updated` messages to it and re-downloads the menu after every snapshot reload. Sold-out items can't be added, and Review blocks sending until they're removed. `POST /api/orders` still rejects unavailable items with 422 as the final check.
 
+## Seats
+
+Each order item has an optional `seat` (1 to the table's `seats`; `null` = shared, e.g. an appetizer). `POST /api/orders` rejects a seat above the table's seat count with 422. Items from before seats existed are `null`. `frontend/src/seats.js` (`groupBySeat`, `seatLabel`) groups items for Review (Seat 1, Seat 2, Shared) and kitchen tickets (S1, S2, Shared); an order where no item has a seat is shown without seat headings. The item screen starts on the seat picked for the previous item (`draft.lastSeat`).
+
 ## Order queries
 
 `GET /api/orders` takes `status=active` (oldest `placed_at` first), `status=history&since=<ISO time>` (every status placed since then, newest first; the client sends its own local midnight so "today" matches the restaurant's time zone), or `status=completed` (ready/served, most recently finished first, default limit 10). It also takes optional `server_name` and `limit` filters.

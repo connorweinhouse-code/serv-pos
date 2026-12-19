@@ -102,6 +102,9 @@ class OrderItem(SQLModel, table=True):
     menu_item_id: int = Field(foreign_key="menu_items.id")
     quantity: int
     special_instructions: str | None = None
+    # Which guest at the table it's for (1, 2, ...). None means shared (e.g. an
+    # appetizer), and is also what orders from before seats existed have.
+    seat: int | None = None
 
     order: Order | None = Relationship(back_populates="items")
     menu_item: MenuItem | None = Relationship()

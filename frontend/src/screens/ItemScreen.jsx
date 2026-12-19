@@ -5,6 +5,7 @@ import { ErrorMessage, Loading, PrimaryButton, StepButton, cardClass } from "../
 import { useOrder } from "../OrderContext.jsx";
 import { useMenu } from "../menuStore.js";
 import { formatPrice } from "../utils.js";
+import { seatLabel } from "../seats.js";
 
 export default function ItemScreen() {
   const { itemId } = useParams();
@@ -16,6 +17,8 @@ export default function ItemScreen() {
   const [quantity, setQuantity] = useState(1);
   const [selectedIds, setSelectedIds] = useState([]);
   const [notes, setNotes] = useState("");
+  // Start on the seat used for the previous item (servers usually go seat by seat).
+  const [seat, setSeat] = useState(() => (draft && "lastSeat" in draft ? draft.lastSeat : 1));
 
   if (!draft) return <Navigate to="/server/tables" replace />;
 
@@ -52,6 +55,7 @@ export default function ItemScreen() {
       quantity,
       modifiers: chosen.map((m) => ({ id: m.id, name: m.name, priceCents: m.price_cents })),
       notes: notes.trim(),
+      seat,
     });
     goBack();
   }
@@ -62,8 +66,32 @@ export default function ItemScreen() {
     </PrimaryButton>
   );
 
+  // Seats come from the table; an order started before seats existed falls back to 4.
+  const seatCount = draft.table.seats ?? 4;
+  const seatChoices = [...Array.from({ length: seatCount }, (_, i) => i + 1), null];
+
   return (
     <Layout title={item.name} subtitle={formatPrice(item.price_cents)} back={goBack} footer={footer}>
+      <section className="mb-6">
+        <h2 className="mb-2 text-sm font-bold uppercase tracking-widest text-ink-soft">Seat</h2>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Seat">
+          {seatChoices.map((s) => (
+            <button
+              key={s ?? "shared"}
+              role="radio"
+              aria-checked={seat === s}
+              aria-label={seatLabel(s)}
+              onClick={() => setSeat(s)}
+              className={`min-h-14 rounded-2xl font-black ${s == null ? "px-5 text-lg" : "w-14 font-display text-3xl"} ${
+                seat === s ? "bg-ink text-paper" : "border border-line bg-card text-ink active:bg-paper"
+              }`}
+            >
+              {s ?? "Shared"}
+            </button>
+          ))}
+        </div>
+      </section>
+
       <section className={`mb-6 flex items-center justify-center gap-6 py-4 ${cardClass}`}>
         <StepButton label="Less" onClick={() => setQuantity((q) => q - 1)} disabled={quantity <= 1}>
           −

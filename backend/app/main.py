@@ -97,6 +97,7 @@ def to_order_read(order: Order) -> OrderRead:
                 name=item.menu_item.name,
                 quantity=item.quantity,
                 special_instructions=item.special_instructions,
+                seat=item.seat,
                 modifiers=[ModifierRead.model_validate(m) for m in item.modifiers],
             )
             for item in order.items
@@ -173,7 +174,8 @@ def create_order(
         response.status_code = 200
         return to_order_read(existing)
 
-    if session.get(DiningTable, payload.table_id) is None:
+    table = session.get(DiningTable, payload.table_id)
+    if table is None:
         raise HTTPException(422, f"Table {payload.table_id} does not exist")
 
     menu_ids = {item.menu_item_id for item in payload.items}
@@ -202,6 +204,8 @@ def create_order(
             raise HTTPException(422, f"Menu item {line.menu_item_id} does not exist")
         if not menu_item.available:
             raise HTTPException(422, f"{menu_item.name} is not available")
+        if line.seat is not None and line.seat > table.seats:
+            raise HTTPException(422, f"{table.label} has {table.seats} seats, not seat {line.seat}")
 
         chosen = []
         for mid in dict.fromkeys(line.modifier_option_ids):  # drop duplicates, keep order
@@ -215,6 +219,7 @@ def create_order(
                 menu_item_id=menu_item.id,
                 quantity=line.quantity,
                 special_instructions=line.special_instructions or None,
+                seat=line.seat,
                 modifiers=chosen,
             )
         )

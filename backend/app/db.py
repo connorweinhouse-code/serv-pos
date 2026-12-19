@@ -52,6 +52,11 @@ def _upgrade_existing_tables() -> None:
             conn.execute(text("ALTER TABLE orders ADD COLUMN placed_at TIMESTAMP"))
             conn.execute(text("UPDATE orders SET placed_at = created_at"))
             conn.execute(text("CREATE INDEX ix_orders_placed_at ON orders (placed_at)"))
+    item_columns = {c["name"] for c in inspect(engine).get_columns("order_items")}
+    if "seat" not in item_columns:
+        with engine.begin() as conn:
+            # Existing items get NULL, which every screen shows as "no seat".
+            conn.execute(text("ALTER TABLE order_items ADD COLUMN seat INTEGER"))
 
 
 def get_session():

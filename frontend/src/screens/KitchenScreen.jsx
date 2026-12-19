@@ -8,6 +8,7 @@ import { useMenu } from "../menuStore.js";
 import { KITCHEN_STATUS as STATUS } from "../orderStatus.js";
 import { useLiveOrders } from "../useLiveOrders.js";
 import { formatElapsed } from "../utils.js";
+import { groupBySeat, seatLabel } from "../seats.js";
 
 // Wall-mounted kitchen display: one card ("ticket") per active order, oldest first.
 
@@ -237,28 +238,42 @@ function Ticket({ order, now, highlighted, onChanged, error, setError }) {
         </div>
       </header>
 
-      <ul className="flex-1 space-y-4 p-4">
-        {order.items.map((item) => (
-          <li key={item.id}>
-            <p className="flex items-baseline gap-3 text-[1.7rem] font-bold leading-tight">
-              <span className="min-w-11 rounded-lg bg-paper px-2 text-center font-display font-black text-ink">
-                {item.quantity}
-              </span>
-              <span>{item.name}</span>
-            </p>
-            {item.modifiers.map((m) => (
-              <p key={m.id} className="ml-14 text-xl font-bold uppercase tracking-wide text-cooking">
-                → {m.name}
-              </p>
-            ))}
-            {item.special_instructions && (
-              <p className="ml-14 mt-1 rounded-lg bg-note px-3 py-2 text-xl font-bold text-ink">
-                ⚠ {item.special_instructions}
-              </p>
+      <div className="flex-1 space-y-4 p-4">
+        {groupBySeat(order.items, (item) => item.seat).map((group) => (
+          <section key={group.seat ?? "shared"}>
+            {group.seat !== undefined && (
+              <h3 className="mb-2 flex items-center gap-2">
+                <span className="rounded-md bg-accent px-2 font-display text-2xl font-black uppercase leading-snug text-ink">
+                  {seatLabel(group.seat, true)}
+                </span>
+                <span className="h-px flex-1 bg-ink-3" />
+              </h3>
             )}
-          </li>
+            <ul className="space-y-4">
+              {group.items.map((item) => (
+                <li key={item.id}>
+                  <p className="flex items-baseline gap-3 text-[1.7rem] font-bold leading-tight">
+                    <span className="min-w-11 rounded-lg bg-paper px-2 text-center font-display font-black text-ink">
+                      {item.quantity}
+                    </span>
+                    <span>{item.name}</span>
+                  </p>
+                  {item.modifiers.map((m) => (
+                    <p key={m.id} className="ml-14 text-xl font-bold uppercase tracking-wide text-cooking">
+                      → {m.name}
+                    </p>
+                  ))}
+                  {item.special_instructions && (
+                    <p className="ml-14 mt-1 rounded-lg bg-note px-3 py-2 text-xl font-bold text-ink">
+                      ⚠ {item.special_instructions}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
 
       <footer className="p-4 pt-0">
         {error && error.updatedAt === order.updated_at && (
